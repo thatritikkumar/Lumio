@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/lumio_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+
+    <ImageView
+        android:id="@+id/lumio_widget_canvas"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/ic_lumio_widget_thumb_placeholder"
+        android:contentDescription="@string/widget_description" />
+
+    <!-- Top-right interactive touch target (2x2 Music Play/Pause button) -->
+    <TextView
+        android:id="@+id/lumio_hotspot_top_right"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_gravity="top|end"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/widget_action_play_pause"
+        android:visibility="gone" />
+
+    <!-- Bottom interactive touch target (2x2 Habit toggle / Notes checklist toggle) -->
+    <TextView
+        android:id="@+id/lumio_hotspot_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_gravity="bottom"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/widget_action_quick_toggle"
+        android:visibility="gone" />
+
+</FrameLayout>

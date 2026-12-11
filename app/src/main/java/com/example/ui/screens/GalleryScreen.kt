@@ -62,6 +62,9 @@ fun GalleryScreen(
     onSelectCategory: (WidgetCategory) -> Unit,
     onToggleMusicPlay: () -> Unit,
     onToggleMusicFavorite: () -> Unit,
+    onMusicPrevious: () -> Unit = {},
+    onMusicNext: () -> Unit = {},
+    onToggleMusicShuffle: () -> Unit = {},
     onToggleChecklistItem: (Int) -> Unit,
     onToggleHabitDay: (Int) -> Unit,
     onOpenWidgetInStudio: (WidgetType, WidgetSize) -> Unit,
@@ -262,7 +265,7 @@ fun GalleryScreen(
                     top = 18.dp,
                     bottom = 112.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (!uiState.telemetry.calendarPermissionGranted || !uiState.telemetry.locationPermissionGranted) {
                     item(key = "live_permissions_banner") {
@@ -339,10 +342,12 @@ fun GalleryScreen(
                     }
                 }
 
-                items(visibleWidgets, key = { it.name }) { widgetType ->
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                visibleWidgets.forEach { widgetType ->
+                    item(key = "header_${widgetType.name}", contentType = "group_header") {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -397,8 +402,10 @@ fun GalleryScreen(
                                 }
                             }
                         }
+                    }
 
-                        // 2x2 Variant
+                    // 2x2 Variant (individual LazyColumn item for smooth recycling)
+                    item(key = "card_${widgetType.name}_2x2", contentType = "widget_2x2") {
                         LumioWidgetCard(
                             widgetType = widgetType,
                             size = WidgetSize.SIZE_2X2,
@@ -410,12 +417,17 @@ fun GalleryScreen(
                             habitDays = uiState.habitDaysCompleted,
                             onToggleMusicPlay = onToggleMusicPlay,
                             onToggleMusicFavorite = onToggleMusicFavorite,
+                            onMusicPrevious = onMusicPrevious,
+                            onMusicNext = onMusicNext,
+                            onToggleMusicShuffle = onToggleMusicShuffle,
                             onToggleChecklistItem = onToggleChecklistItem,
                             onToggleHabitDay = onToggleHabitDay,
                             onCardClick = { onOpenWidgetInStudio(widgetType, WidgetSize.SIZE_2X2) },
                         )
+                    }
 
-                        // 4x2 Variant
+                    // 4x2 Variant
+                    item(key = "card_${widgetType.name}_4x2", contentType = "widget_4x2") {
                         LumioWidgetCard(
                             widgetType = widgetType,
                             size = WidgetSize.SIZE_4X2,
@@ -427,12 +439,17 @@ fun GalleryScreen(
                             habitDays = uiState.habitDaysCompleted,
                             onToggleMusicPlay = onToggleMusicPlay,
                             onToggleMusicFavorite = onToggleMusicFavorite,
+                            onMusicPrevious = onMusicPrevious,
+                            onMusicNext = onMusicNext,
+                            onToggleMusicShuffle = onToggleMusicShuffle,
                             onToggleChecklistItem = onToggleChecklistItem,
                             onToggleHabitDay = onToggleHabitDay,
                             onCardClick = { onOpenWidgetInStudio(widgetType, WidgetSize.SIZE_4X2) },
                         )
+                    }
 
-                        // 4x4 Variant
+                    // 4x4 Variant
+                    item(key = "card_${widgetType.name}_4x4", contentType = "widget_4x4") {
                         LumioWidgetCard(
                             widgetType = widgetType,
                             size = WidgetSize.SIZE_4X4,
@@ -444,13 +461,20 @@ fun GalleryScreen(
                             habitDays = uiState.habitDaysCompleted,
                             onToggleMusicPlay = onToggleMusicPlay,
                             onToggleMusicFavorite = onToggleMusicFavorite,
+                            onMusicPrevious = onMusicPrevious,
+                            onMusicNext = onMusicNext,
+                            onToggleMusicShuffle = onToggleMusicShuffle,
                             onToggleChecklistItem = onToggleChecklistItem,
                             onToggleHabitDay = onToggleHabitDay,
                             onCardClick = { onOpenWidgetInStudio(widgetType, WidgetSize.SIZE_4X4) },
                         )
+                    }
 
-                        Spacer(modifier = Modifier.height(4.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    item(key = "divider_${widgetType.name}", contentType = "divider") {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                        )
                     }
                 }
             }

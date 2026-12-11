@@ -1,5 +1,8 @@
 package com.example.ui.widgets
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -156,6 +161,15 @@ fun WeatherPremiumWidget(
                 }
 
                 WidgetSize.SIZE_4X4 -> {
+                    val displayDays = days.ifEmpty {
+                        listOf(
+                            com.example.model.DailyWeatherPoint("Today", telemetry.weatherHighC, telemetry.weatherLowC, telemetry.weatherCode),
+                            com.example.model.DailyWeatherPoint("+1d", telemetry.weatherHighC + 1, telemetry.weatherLowC, telemetry.weatherCode),
+                            com.example.model.DailyWeatherPoint("+2d", telemetry.weatherHighC, telemetry.weatherLowC - 1, telemetry.weatherCode),
+                            com.example.model.DailyWeatherPoint("+3d", telemetry.weatherHighC + 2, telemetry.weatherLowC, telemetry.weatherCode),
+                            com.example.model.DailyWeatherPoint("+4d", telemetry.weatherHighC + 1, telemetry.weatherLowC - 1, telemetry.weatherCode),
+                        )
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                             Column {
@@ -167,19 +181,17 @@ fun WeatherPremiumWidget(
                                 Text("Feels ${telemetry.weatherFeelsLikeC}° · ${telemetry.weatherHumidityPct}% RH", fontSize = 12.sp, color = Color.White.copy(alpha = 0.88f))
                             }
                         }
-                        if (days.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Color(0xFF020617).copy(alpha = 0.55f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
-                                    .padding(8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                days.take(5).forEachIndexed { idx, day ->
-                                    ForecastDayCol(day.dayLabel, "${day.highC}°", "${day.lowC}°", highlighted = idx == 0, modifier = Modifier.weight(1f))
-                                }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF020617).copy(alpha = 0.55f))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                                .padding(8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            displayDays.take(5).forEachIndexed { idx, day ->
+                                ForecastDayCol(day.dayLabel, "${day.highC}°", "${day.lowC}°", highlighted = idx == 0, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -303,8 +315,22 @@ fun ForecastWidget(
         }
 
         WidgetSize.SIZE_4X4 -> {
-            LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LumioWidgetCardContainer(
+                palette = palette,
+                cornerRadius = cornerRadius,
+                isGlass = isGlass,
+                onClick = onCardClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 264.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 264.dp)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("$cityUpper · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -336,15 +362,20 @@ fun ForecastWidget(
                             }
                         }
                     }
-                    val tail = hourly.drop(2).take(4)
-                    if (tail.isNotEmpty()) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            tail.forEach { pt ->
-                                WidgetInnerBox(palette = palette, cornerRadius = 14.dp, modifier = Modifier.weight(1f)) {
-                                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(pt.timeLabel, fontSize = 10.sp, color = palette.textSecondary)
-                                        Text("${pt.tempC}°", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                                    }
+                    val tail = hourly.drop(2).take(4).ifEmpty {
+                        listOf(
+                            com.example.model.HourlyWeatherPoint("+2h", telemetry.weatherHighC, telemetry.weatherCode, telemetry.weatherCondition),
+                            com.example.model.HourlyWeatherPoint("+3h", telemetry.weatherTempC, telemetry.weatherCode, telemetry.weatherCondition),
+                            com.example.model.HourlyWeatherPoint("+4h", telemetry.weatherLowC + 1, telemetry.weatherCode, telemetry.weatherCondition),
+                            com.example.model.HourlyWeatherPoint("+5h", telemetry.weatherLowC, telemetry.weatherCode, telemetry.weatherCondition),
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        tail.forEach { pt ->
+                            WidgetInnerBox(palette = palette, cornerRadius = 14.dp, modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(pt.timeLabel, fontSize = 10.sp, color = palette.textSecondary)
+                                    Text("${pt.tempC}°", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                                 }
                             }
                         }
@@ -434,8 +465,27 @@ fun BatteryWidget(
         }
 
         WidgetSize.SIZE_4X4 -> {
-            LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val animatedBattery by animateFloatAsState(
+                targetValue = progress.coerceIn(0.02f, 1f),
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                label = "batteryBar",
+            )
+            LumioWidgetCardContainer(
+                palette = palette,
+                cornerRadius = cornerRadius,
+                isGlass = isGlass,
+                onClick = onCardClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 264.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 264.dp)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("POWER · DEVICE · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                         WidgetBadgePill(
@@ -450,17 +500,20 @@ fun BatteryWidget(
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("$pct%", fontFamily = DisplayFontFamily, fontSize = 36.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                            Text("$pct%", fontFamily = DisplayFontFamily, fontSize = 38.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                             Text(telemetry.batteryStatusLabel, fontSize = 12.sp, color = palette.textSecondary)
                         }
-                        CircularProgressRing(progress = progress, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 56.dp, strokeWidth = 5.dp) {
-                            Icon(Icons.Rounded.Bolt, contentDescription = "Power", tint = accentPrimary, modifier = Modifier.size(22.dp))
+                        CircularProgressRing(progress = progress, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 58.dp, strokeWidth = 5.dp) {
+                            Icon(Icons.Rounded.Bolt, contentDescription = "Power", tint = accentPrimary, modifier = Modifier.size(24.dp))
                         }
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(palette.trackBackground)) {
+                        Box(modifier = Modifier.fillMaxWidth(animatedBattery).fillMaxHeight().clip(CircleShape).background(accentPrimary))
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DeviceStatTile(palette, "Source", telemetry.chargeSource, Modifier.weight(1f))
                         DeviceStatTile(palette, "Temp", "${"%.1f".format(telemetry.batteryTempC)}°C", Modifier.weight(1f))
-                        DeviceStatTile(palette, "Output", telemetry.activeAudioOutputLabel.take(8), Modifier.weight(1f))
+                        DeviceStatTile(palette, "Audio", "${telemetry.mediaVolumePercent}%", Modifier.weight(1f))
                     }
                 }
             }
@@ -540,8 +593,23 @@ fun StorageWidget(
         }
 
         WidgetSize.SIZE_4X4 -> {
-            LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val ramFrac = (telemetry.ramUsedPercent / 100f).coerceIn(0.05f, 1f)
+            LumioWidgetCardContainer(
+                palette = palette,
+                cornerRadius = cornerRadius,
+                isGlass = isGlass,
+                onClick = onCardClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 264.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 264.dp)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("STORAGE & RAM · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                         WidgetBadgePill("${telemetry.storageFreeGb} GB Free", accentPillBg, accentText)
@@ -553,11 +621,20 @@ fun StorageWidget(
                         }
                         Text("$freePct% Free", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accentText)
                     }
-                    StorageSegmentedBar(palette, usedPercent = telemetry.storageUsedPercent, height = 10.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StorageSegmentedBar(palette, usedPercent = telemetry.storageUsedPercent, height = 10.dp)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Memory (RAM)", fontSize = 11.sp, color = palette.textSecondary)
+                            Text("${"%.1f".format(telemetry.ramUsedGb)} / ${"%.1f".format(telemetry.ramTotalGb)} GB (${telemetry.ramUsedPercent}%)", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
+                        }
+                        Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.trackBackground)) {
+                            Box(modifier = Modifier.fillMaxWidth(ramFrac).fillMaxHeight().clip(CircleShape).background(Color(0xFFF59E0B)))
+                        }
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StorageBreakdownTile(palette, AccentViolet, "Used", "${telemetry.storageUsedGb} GB", Modifier.weight(1f))
                         StorageBreakdownTile(palette, AccentBlue, "Free", "${telemetry.storageFreeGb} GB", Modifier.weight(1f))
-                        StorageBreakdownTile(palette, Color(0xFFF59E0B), "RAM", "${"%.1f".format(telemetry.ramUsedGb)}/${"%.0f".format(telemetry.ramTotalGb)}G", Modifier.weight(1f))
+                        StorageBreakdownTile(palette, Color(0xFFF59E0B), "RAM", "${telemetry.ramUsedPercent}%", Modifier.weight(1f))
                     }
                 }
             }
@@ -852,16 +929,23 @@ fun CountdownWidget(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Departure", fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
-                                Text("Dec 29", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                Text(if (nextEvent != null) "Starts" else "Departure", fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
+                                Text(nextEvent?.startTimeLabel ?: "Dec 29", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Return", fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
-                                Text("Jan 4", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                Text(if (nextEvent != null) "Duration" else "Return", fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
+                                Text(nextEvent?.durationLabel ?: "Jan 4", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Hotel", fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
-                                Text("Ace Kyoto", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFFDE68A), maxLines = 1)
+                                Text(if (nextEvent != null) "Place" else "Hotel", fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
+                                Text(
+                                    nextEvent?.location?.ifBlank { "Calendar" } ?: "Ace Kyoto",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFFDE68A),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }

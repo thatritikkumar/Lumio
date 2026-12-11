@@ -1,5 +1,8 @@
 package com.example.ui.widgets
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,6 +118,11 @@ internal fun CircularProgressRing(
     strokeWidth: Dp = 4.dp,
     centerContent: @Composable () -> Unit,
 ) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "ringProgress",
+    )
     Box(
         modifier = Modifier.size(size),
         contentAlignment = Alignment.Center,
@@ -125,7 +138,7 @@ internal fun CircularProgressRing(
             drawArc(
                 color = accentColor,
                 startAngle = -90f,
-                sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                sweepAngle = 360f * animatedProgress,
                 useCenter = false,
                 style = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round),
             )
@@ -146,6 +159,9 @@ fun MusicGlassWidget(
     customTitle: String?,
     onTogglePlay: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onPrevious: () -> Unit = {},
+    onNext: () -> Unit = {},
+    onToggleShuffle: () -> Unit = {},
     onCardClick: (() -> Unit)?,
 ) {
     val accentPrimary = when (accent) {
@@ -157,6 +173,12 @@ fun MusicGlassWidget(
     val accentText = accent.resolveTextColor(palette.isDarkSurface)
     val accentPillBg = accent.resolvePillBg()
     val displayTitle = customTitle?.takeIf { it.isNotBlank() && it != "Music Glass" } ?: musicState.title
+    val artUrl = musicState.albumArtUrl.ifBlank { LumioImageUrls.ALBUM_VELVET_HORIZON }
+    val animatedProgress by animateFloatAsState(
+        targetValue = musicState.progressFraction.coerceIn(0.04f, 1f),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "musicProgress",
+    )
 
     when (size) {
         WidgetSize.SIZE_2X2 -> {
@@ -179,7 +201,7 @@ fun MusicGlassWidget(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         LumioNetworkImage(
-                            url = LumioImageUrls.ALBUM_VELVET_HORIZON,
+                            url = artUrl,
                             contentDescription = displayTitle,
                             modifier = Modifier.size(44.dp),
                             shape = RoundedCornerShape(12.dp),
@@ -231,7 +253,7 @@ fun MusicGlassWidget(
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(musicState.progressFraction)
+                                .fillMaxWidth(animatedProgress)
                                 .fillMaxHeight()
                                 .clip(CircleShape)
                                 .background(accentPrimary),
@@ -265,7 +287,7 @@ fun MusicGlassWidget(
                             color = palette.textSubtle,
                         )
                         WidgetBadgePill(
-                            text = "Spatial Hi-Fi",
+                            text = if (musicState.isPlaying) "Playing" else "Spatial Hi-Fi",
                             bgColor = palette.pillBackground,
                             textColor = palette.textSecondary,
                         )
@@ -276,7 +298,7 @@ fun MusicGlassWidget(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         LumioNetworkImage(
-                            url = LumioImageUrls.ALBUM_VELVET_HORIZON,
+                            url = artUrl,
                             contentDescription = displayTitle,
                             modifier = Modifier.size(52.dp),
                             shape = RoundedCornerShape(16.dp),
@@ -290,7 +312,7 @@ fun MusicGlassWidget(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${musicState.artist} · Lossless 24-bit",
+                                text = "${musicState.artist} · ${musicState.qualityBadge}",
                                 fontSize = 12.sp,
                                 color = palette.textSecondary,
                                 maxLines = 1,
@@ -333,7 +355,7 @@ fun MusicGlassWidget(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(musicState.progressFraction)
+                                    .fillMaxWidth(animatedProgress)
                                     .fillMaxHeight()
                                     .clip(CircleShape)
                                     .background(accentPrimary),
@@ -356,11 +378,16 @@ fun MusicGlassWidget(
                 cornerRadius = cornerRadius,
                 isGlass = isGlass,
                 onClick = onCardClick,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 264.dp),
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 264.dp)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -374,7 +401,7 @@ fun MusicGlassWidget(
                             color = palette.textSubtle,
                         )
                         WidgetBadgePill(
-                            text = "Spatial Hi-Fi",
+                            text = if (musicState.isPlaying) "Playing Live" else "Spatial Hi-Fi",
                             bgColor = palette.pillBackground,
                             textColor = palette.textSecondary,
                         )
@@ -385,14 +412,14 @@ fun MusicGlassWidget(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         LumioNetworkImage(
-                            url = LumioImageUrls.ALBUM_VELVET_HORIZON,
+                            url = artUrl,
                             contentDescription = displayTitle,
-                            modifier = Modifier.size(76.dp),
+                            modifier = Modifier.size(80.dp),
                             shape = RoundedCornerShape(18.dp),
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             WidgetBadgePill(
-                                text = "Lossless · 24-bit",
+                                text = musicState.qualityBadge,
                                 bgColor = accentPillBg,
                                 textColor = accentText,
                             )
@@ -405,7 +432,7 @@ fun MusicGlassWidget(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${musicState.artist} · Epoch · 96 kHz",
+                                text = "${musicState.artist} · 96 kHz",
                                 fontSize = 12.sp,
                                 color = palette.textSecondary,
                                 maxLines = 1,
@@ -423,7 +450,7 @@ fun MusicGlassWidget(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(musicState.progressFraction)
+                                    .fillMaxWidth(animatedProgress)
                                     .fillMaxHeight()
                                     .clip(CircleShape)
                                     .background(accentPrimary),
@@ -442,11 +469,33 @@ fun MusicGlassWidget(
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = palette.textPrimary, modifier = Modifier.size(24.dp))
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(if (musicState.isShuffle) accentPillBg else Color.Transparent)
+                                .clickable { onToggleShuffle() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Shuffle,
+                                contentDescription = "Shuffle",
+                                tint = if (musicState.isShuffle) accentPrimary else palette.textSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onPrevious),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = palette.textPrimary, modifier = Modifier.size(24.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(accentPrimary)
                                 .clickable { onTogglePlay() },
@@ -456,18 +505,32 @@ fun MusicGlassWidget(
                                 imageVector = if (musicState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = if (musicState.isPlaying) "Pause" else "Play",
                                 tint = Color.White,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onNext),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = palette.textPrimary, modifier = Modifier.size(24.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .clickable { onToggleFavorite() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (musicState.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = "Favorite",
+                                tint = accentPrimary,
                                 modifier = Modifier.size(22.dp),
                             )
                         }
-                        Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = palette.textPrimary, modifier = Modifier.size(24.dp))
-                        Icon(
-                            imageVector = if (musicState.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = "Favorite",
-                            tint = accentPrimary,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clickable { onToggleFavorite() },
-                        )
                     }
                 }
             }
@@ -693,9 +756,17 @@ fun DeliveryWidget(
                 cornerRadius = cornerRadius,
                 isGlass = isGlass,
                 onClick = onCardClick,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 264.dp),
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 264.dp)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("DHL EXPRESS · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                         WidgetBadgePill("Out for delivery", accentPillBg, accentText)
@@ -708,6 +779,17 @@ fun DeliveryWidget(
                         }
                         CircularProgressRing(progress = 0.75f, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 60.dp, strokeWidth = 5.dp) {
                             Text("75%", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.trackBackground)) {
+                            Box(modifier = Modifier.fillMaxWidth(0.75f).fillMaxHeight().clip(CircleShape).background(accentPrimary))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("● Ordered", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentText)
+                            Text("● Shipped", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentText)
+                            Text("● Out", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentText)
+                            Text("○ Delivered", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = palette.textSubtle)
                         }
                     }
                     WidgetInnerBox(palette = palette, cornerRadius = 16.dp, modifier = Modifier.fillMaxWidth()) {
@@ -830,27 +912,53 @@ fun HabitWidget(
                 cornerRadius = cornerRadius,
                 isGlass = isGlass,
                 onClick = onCardClick,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 276.dp),
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
                             Text("HABIT TRACKER · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                             Text("Weekly Consistency", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
                         }
-                        WidgetBadgePill("12d Streak", accentPillBg, accentText)
+                        WidgetBadgePill("${completedCount + 6}d Streak", accentPillBg, accentText)
                     }
                     WidgetInnerBox(palette = palette, cornerRadius = 16.dp, modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column {
-                                Text("$percent%", fontFamily = DisplayFontFamily, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = accentText)
-                                Text("${12 + completedCount} of 21 goals hit this week", fontSize = 12.sp, color = palette.textSecondary)
+                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column {
+                                    Text("$percent%", fontFamily = DisplayFontFamily, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = accentText)
+                                    Text("${12 + completedCount} of 21 goals hit this week", fontSize = 12.sp, color = palette.textSecondary)
+                                }
+                                Icon(Icons.Rounded.Verified, contentDescription = "Verified streak", tint = accentPrimary, modifier = Modifier.size(26.dp))
                             }
-                            Icon(Icons.Rounded.Verified, contentDescription = "Verified streak", tint = accentPrimary, modifier = Modifier.size(28.dp))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                habitDays.forEachIndexed { idx, done ->
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { onToggleDay(idx) }
+                                            .padding(vertical = 2.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(8.dp)
+                                                .clip(CircleShape)
+                                                .background(if (done) accentPrimary else palette.trackBackground),
+                                        )
+                                        Text(dayLetters[idx], fontSize = 10.sp, color = palette.textSubtle)
+                                    }
+                                }
+                            }
                         }
                     }
                     HabitLine(palette, "Deep Work (90m)", "$completedCount / 7", accentText)
@@ -991,33 +1099,48 @@ fun AgendaWidget(
                 cornerRadius = cornerRadius,
                 isGlass = isGlass,
                 onClick = onCardClick,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 264.dp),
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 264.dp)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("AGENDA · LIVE CALENDAR", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
+                            Text("AGENDA · 4×4 · LIVE", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                             Text("Upcoming Events", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
                         }
                         WidgetBadgePill(telemetry.currentDateLabel, palette.pillBackground, palette.textSecondary)
                     }
-                    if (events.isEmpty()) {
-                        AgendaRow(palette, telemetry.currentDayOfWeekShort, amberText, emptyHeadline, "Auto", amberBg, amberText)
-                        AgendaRow(palette, "—", violetText, emptySub, "Live", Color.Transparent, palette.textSubtle)
-                    } else {
-                        first?.let {
-                            AgendaRow(
-                                palette, it.startTimeLabel, amberText, it.title,
-                                if (it.isNow) "Now" else it.durationLabel,
-                                if (it.isNow) amberBg else Color.Transparent,
-                                if (it.isNow) amberText else palette.textSubtle,
-                            )
-                        }
-                        second?.let {
-                            AgendaRow(palette, it.startTimeLabel, violetText, it.title, it.durationLabel, Color.Transparent, palette.textSubtle)
-                        }
-                        third?.let {
-                            AgendaRow(palette, it.startTimeLabel, emeraldText, it.title, it.durationLabel, Color.Transparent, palette.textSubtle)
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (events.isEmpty()) {
+                            AgendaRow(palette, telemetry.currentDayOfWeekShort, amberText, emptyHeadline, "Auto", amberBg, amberText)
+                            AgendaRow(palette, "—", violetText, emptySub, "Live", Color.Transparent, palette.textSubtle)
+                            AgendaRow(palette, "7d", emeraldText, "Auto-syncs when events are added", "Ready", Color.Transparent, palette.textSubtle)
+                        } else {
+                            first?.let {
+                                AgendaRow(
+                                    palette, it.startTimeLabel, amberText, it.title,
+                                    if (it.isNow) "Now" else it.durationLabel,
+                                    if (it.isNow) amberBg else Color.Transparent,
+                                    if (it.isNow) amberText else palette.textSubtle,
+                                )
+                            }
+                            if (second != null) {
+                                AgendaRow(palette, second.startTimeLabel, violetText, second.title, second.durationLabel, Color.Transparent, palette.textSubtle)
+                            } else {
+                                AgendaRow(palette, "—", violetText, "Open afternoon", "Free", Color.Transparent, palette.textSubtle)
+                            }
+                            if (third != null) {
+                                AgendaRow(palette, third.startTimeLabel, emeraldText, third.title, third.durationLabel, Color.Transparent, palette.textSubtle)
+                            } else {
+                                AgendaRow(palette, "7d", emeraldText, "${events.size} scheduled · Auto-synced", "Live", Color.Transparent, palette.textSubtle)
+                            }
                         }
                     }
                 }
@@ -1350,36 +1473,53 @@ fun DayPlannerWidget(
                 cornerRadius = cornerRadius,
                 isGlass = isGlass,
                 onClick = onCardClick,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 268.dp),
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 268.dp)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("DAY PLANNER · ${telemetry.currentDateLabel.uppercase()}", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
+                            Text("DAY PLANNER · 4×4 · ${telemetry.currentDateLabel.uppercase()}", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                             Text("Today's Blocks", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
                         }
                         WidgetBadgePill("$blockCount Blocks", amberBg, amberText)
                     }
-                    if (events.isEmpty()) {
-                        AgendaRow(palette, telemetry.currentDayOfWeekShort, amberText, emptyTitle, "Auto", amberBg, amberText)
-                        PlannerDotRow(palette, "—", violetText, emptySummary, "Device Calendar auto-sync", AccentViolet)
-                    } else {
-                        val colors = listOf(violetText to AccentViolet, emeraldText to Color(0xFF10B981), blueText to AccentBlue)
-                        first?.let {
-                            AgendaRow(
-                                palette, it.startTimeLabel, amberText, it.title,
-                                if (it.isNow) "Now" else it.durationLabel,
-                                if (it.isNow) amberBg else Color.Transparent,
-                                if (it.isNow) amberText else palette.textSubtle,
-                            )
-                        }
-                        events.drop(1).take(3).forEachIndexed { idx, ev ->
-                            val (tColor, dColor) = colors[idx % colors.size]
-                            val sub = buildString {
-                                if (ev.location.isNotBlank()) append("${ev.location} · ")
-                                append(ev.durationLabel)
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (events.isEmpty()) {
+                            AgendaRow(palette, telemetry.currentDayOfWeekShort, amberText, emptyTitle, "Auto", amberBg, amberText)
+                            PlannerDotRow(palette, "—", violetText, emptySummary, "Device Calendar auto-sync", AccentViolet)
+                            PlannerDotRow(palette, "7d", emeraldText, "Next 7 days monitored live", "Zero refresh needed", Color(0xFF10B981))
+                        } else {
+                            val colors = listOf(violetText to AccentViolet, emeraldText to Color(0xFF10B981), blueText to AccentBlue)
+                            first?.let {
+                                AgendaRow(
+                                    palette, it.startTimeLabel, amberText, it.title,
+                                    if (it.isNow) "Now" else it.durationLabel,
+                                    if (it.isNow) amberBg else Color.Transparent,
+                                    if (it.isNow) amberText else palette.textSubtle,
+                                )
                             }
-                            PlannerDotRow(palette, ev.startTimeLabel, tColor, ev.title, sub, dColor)
+                            val tailEvents = events.drop(1).take(3)
+                            if (tailEvents.isEmpty()) {
+                                PlannerDotRow(palette, "—", violetText, "Clear after this block", "Open focus time", AccentViolet)
+                                PlannerDotRow(palette, "Live", emeraldText, "Calendar auto-sync active", telemetry.currentMonthHeader, Color(0xFF10B981))
+                            } else {
+                                tailEvents.forEachIndexed { idx, ev ->
+                                    val (tColor, dColor) = colors[idx % colors.size]
+                                    val sub = buildString {
+                                        if (ev.location.isNotBlank()) append("${ev.location} · ")
+                                        append(ev.durationLabel)
+                                    }
+                                    PlannerDotRow(palette, ev.startTimeLabel, tColor, ev.title, sub, dColor)
+                                }
+                            }
                         }
                     }
                 }

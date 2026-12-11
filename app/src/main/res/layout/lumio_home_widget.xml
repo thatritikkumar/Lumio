@@ -1,163 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/lumio_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_lumio_widget_dark"
-    android:orientation="vertical"
-    android:padding="15dp"
-    android:gravity="center_vertical">
+    android:background="@android:color/transparent">
 
-    <!-- Top Row: Kicker + Live Auto-Sync Badge -->
-    <LinearLayout
+    <ImageView
+        android:id="@+id/lumio_widget_canvas"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/ic_lumio_widget_thumb_placeholder"
+        android:contentDescription="@string/widget_description" />
 
-        <TextView
-            android:id="@+id/lumio_widget_kicker"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="GLASS AUDIO · 4×2"
-            android:textColor="#94A39B"
-            android:textSize="10.5sp"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:ellipsize="end" />
+    <!-- Right-center interactive touch target (4x2 Music Play/Pause button) -->
+    <TextView
+        android:id="@+id/lumio_hotspot_primary"
+        android:layout_width="68dp"
+        android:layout_height="68dp"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="6dp"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/widget_action_play_pause"
+        android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/lumio_widget_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_lumio_widget_pill"
-            android:paddingLeft="9dp"
-            android:paddingRight="9dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:text="LIVE"
-            android:textColor="#8FD5B4"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:maxLines="1" />
-    </LinearLayout>
-
-    <!-- Middle Row: Reference Thumbnail + Live Title/Metric + Optional Interactive Control -->
-    <LinearLayout
+    <!-- Bottom interactive touch target (4x2 Habit bar / Notes checklist row) -->
+    <TextView
+        android:id="@+id/lumio_hotspot_bottom"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:layout_height="52dp"
+        android:layout_gravity="bottom"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/widget_action_quick_toggle"
+        android:visibility="gone" />
 
-        <ImageView
-            android:id="@+id/lumio_widget_thumb"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_marginEnd="12dp"
-            android:scaleType="centerCrop"
-            android:src="@drawable/img_album_velvet_1797015226594"
-            android:contentDescription="@string/widget_thumbnail_desc" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <!-- Native auto-ticking TextClock shown for World Clock widgets -->
-            <TextClock
-                android:id="@+id/lumio_widget_clock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:format12Hour="HH:mm"
-                android:format24Hour="HH:mm"
-                android:textColor="#F2F5F3"
-                android:textSize="24sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/lumio_widget_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Velvet Horizon"
-                android:textColor="#F2F5F3"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:maxLines="1"
-                android:ellipsize="end" />
-
-            <TextView
-                android:id="@+id/lumio_widget_subtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="Live device telemetry"
-                android:textColor="#A6B2AB"
-                android:textSize="12sp"
-                android:maxLines="1"
-                android:ellipsize="end" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/lumio_widget_action_btn"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_lumio_widget_pill"
-            android:gravity="center"
-            android:paddingLeft="12dp"
-            android:paddingRight="12dp"
-            android:text="▶"
-            android:textColor="#8FD5B4"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-    </LinearLayout>
-
-    <!-- Progress Bar for Battery, Storage, Habit, Notes, Music Volume, Delivery -->
-    <ProgressBar
-        android:id="@+id/lumio_widget_progress"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="10dp"
-        android:max="100"
-        android:progress="65"
-        android:progressDrawable="@drawable/bg_lumio_widget_progress" />
-
-    <!-- Bottom Live Telemetry Row -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/lumio_widget_meta_left"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Auto-synced"
-            android:textColor="#94A39B"
-            android:textSize="11sp"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/lumio_widget_meta_right"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="Live"
-            android:textColor="#94A39B"
-            android:textSize="11sp"
-            android:fontFamily="monospace"
-            android:maxLines="1" />
-    </LinearLayout>
-
-</LinearLayout>
+</FrameLayout>

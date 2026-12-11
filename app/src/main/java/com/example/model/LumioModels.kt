@@ -296,12 +296,15 @@ data class ChecklistItemState(
 )
 
 data class MusicPlaybackState(
-    val title: String = "Device Media",
-    val artist: String = "System Audio",
-    val qualityBadge: String = "Live Audio",
+    val trackIndex: Int = 0,
+    val title: String = "Velvet Horizon",
+    val artist: String = "Sora Miyake",
+    val albumArtUrl: String = LumioImageUrls.ALBUM_VELVET_HORIZON,
+    val qualityBadge: String = "Lossless · 24-bit",
     val isPlaying: Boolean = false,
     val isFavorite: Boolean = true,
-    val progressFraction: Float = 0.60f,
-    val elapsedLabel: String = "LIVE",
-    val totalLabel: String = "VOL",
+    val isShuffle: Boolean = false,
+    val progressFraction: Float = 0.38f,
+    val elapsedLabel: String = "1:24",
+    val totalLabel: String = "3:42",
 )

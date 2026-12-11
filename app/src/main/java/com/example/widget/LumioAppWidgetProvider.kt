@@ -6,22 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.Rect
-import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
+import com.example.data.audio.LumioAudioPlayer
 import com.example.data.local.SavedWidgetEntity
 import com.example.data.preferences.LumioWidgetStateStore
 import com.example.data.telemetry.DeviceTelemetryProvider
@@ -30,14 +21,10 @@ import com.example.model.WidgetAccent
 import com.example.model.WidgetSize
 import com.example.model.WidgetSurfaceTheme
 import com.example.model.WidgetType
-import com.example.ui.components.resolveReferenceFallbackDrawable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.concurrent.ConcurrentHashMap
 
 sealed interface PinWidgetResult {
     data object PromptOpened : PinWidgetResult
@@ -53,7 +40,11 @@ data class BoundWidgetConfig(
     val thumbnailUrl: String,
 )
 
-class LumioAppWidgetProvider : AppWidgetProvider() {
+open class LumioAppWidgetProvider(
+    private val defaultProviderSize: WidgetSize,
+) : AppWidgetProvider() {
+
+    constructor() : this(WidgetSize.SIZE_4X2)
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
@@ -62,7 +53,9 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        LumioWidgetSyncJobService.cancelAll(context)
+        if (!hasPinnedWidgets(context)) {
+            LumioWidgetSyncJobService.cancelAll(context)
+        }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -85,15 +78,49 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         LumioWidgetSyncJobService.scheduleAll(context)
+        ensureAudioPlayerInitialized(context)
+
+        // 1. IMMEDIATELY render synchronously with live local device telemetry & bundled artwork
+        // so the actual widget appears on the Home Screen in <20ms with zero blank state.
+        val localTelemetry = runCatching { DeviceTelemetryProvider(context).readSnapshot() }
+            .getOrDefault(DeviceTelemetryState())
+        for (appWidgetId in appWidgetIds) {
+            val config = readOrBindConfig(context, appWidgetId, defaultProviderSize)
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            val effectiveSize = resolveEffectiveSize(options, config.size)
+            val fastViews = buildRemoteViews(
+                context = context,
+                appWidgetId = appWidgetId,
+                config = config.copy(size = effectiveSize),
+                telemetry = localTelemetry,
+                options = options,
+                loadNetworkThumb = false,
+                forPreview = false,
+            )
+            runCatching { appWidgetManager.updateAppWidget(appWidgetId, fastViews) }
+        }
+
+        // 2. Silently refresh live network weather & remote reference photos in background
         val pendingResult = goAsync()
         providerScope.launch {
             try {
-                val provider = DeviceTelemetryProvider(context)
-                val telemetry = provider.syncLiveWeather(force = false)
+                val telemetry = runCatching {
+                    DeviceTelemetryProvider(context).syncLiveWeather(force = false)
+                }.getOrDefault(localTelemetry)
                 for (appWidgetId in appWidgetIds) {
-                    val config = readOrBindConfig(context, appWidgetId)
-                    val views = buildRemoteViews(context, appWidgetId, config, telemetry, loadNetworkThumb = true)
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                    val config = readOrBindConfig(context, appWidgetId, defaultProviderSize)
+                    val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+                    val effectiveSize = resolveEffectiveSize(options, config.size)
+                    val views = buildRemoteViews(
+                        context = context,
+                        appWidgetId = appWidgetId,
+                        config = config.copy(size = effectiveSize),
+                        telemetry = telemetry,
+                        options = options,
+                        loadNetworkThumb = true,
+                        forPreview = false,
+                    )
+                    runCatching { appWidgetManager.updateAppWidget(appWidgetId, views) }
                 }
             } finally {
                 pendingResult.finish()
@@ -101,32 +128,94 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        ensureAudioPlayerInitialized(context)
+        val existing = readOrBindConfig(context, appWidgetId, defaultProviderSize)
+        val effectiveSize = resolveEffectiveSize(newOptions, existing.size)
+        val updatedConfig = existing.copy(size = effectiveSize)
+        saveConfigForId(context, appWidgetId, updatedConfig)
+
+        val telemetry = runCatching { DeviceTelemetryProvider(context).readSnapshot() }
+            .getOrDefault(DeviceTelemetryState())
+        val views = buildRemoteViews(
+            context = context,
+            appWidgetId = appWidgetId,
+            config = updatedConfig,
+            telemetry = telemetry,
+            options = newOptions,
+            loadNetworkThumb = false,
+            forPreview = false,
+        )
+        runCatching { appWidgetManager.updateAppWidget(appWidgetId, views) }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val action = intent.action ?: return
         when (action) {
             ACTION_PIN_SUCCESS -> {
+                ensureAudioPlayerInitialized(context)
                 val appWidgetId = intent.getIntExtra(
                     AppWidgetManager.EXTRA_APPWIDGET_ID,
                     AppWidgetManager.INVALID_APPWIDGET_ID,
                 )
-                val config = extractConfigFromIntent(intent) ?: readLatestDefaultConfig(context)
+                val config = extractConfigFromIntent(intent)
+                    ?: readLatestDefaultConfig(context, defaultProviderSize)
+                val manager = AppWidgetManager.getInstance(context)
                 if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    saveConfigForId(context, appWidgetId, config)
+                    saveConfigForId(context, appWidgetId, config, synchronous = true)
+                    val localTelemetry = runCatching { DeviceTelemetryProvider(context).readSnapshot() }
+                        .getOrDefault(DeviceTelemetryState())
+                    val options = manager.getAppWidgetOptions(appWidgetId)
+                    val effectiveSize = resolveEffectiveSize(options, config.size)
+                    val views = buildRemoteViews(
+                        context = context,
+                        appWidgetId = appWidgetId,
+                        config = config.copy(size = effectiveSize),
+                        telemetry = localTelemetry,
+                        options = options,
+                        loadNetworkThumb = false,
+                        forPreview = false,
+                    )
+                    runCatching { manager.updateAppWidget(appWidgetId, views) }
                 }
                 LumioWidgetSyncJobService.scheduleAll(context)
-                val pending = goAsync()
-                providerScope.launch {
-                    try {
-                        syncAllWidgetsSuspend(context, fetchWeather = true)
-                    } finally {
-                        pending.finish()
-                    }
-                }
+                triggerAsyncSync(context, fetchWeather = true)
             }
 
             ACTION_WIDGET_MEDIA_TOGGLE -> {
-                DeviceTelemetryProvider(context).dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                ensureAudioPlayerInitialized(context)
+                LumioAudioPlayer.togglePlayPause(context)
+                triggerAsyncSync(context, fetchWeather = false)
+            }
+
+            ACTION_WIDGET_MEDIA_PREV -> {
+                ensureAudioPlayerInitialized(context)
+                LumioAudioPlayer.previousTrack(context)
+                triggerAsyncSync(context, fetchWeather = false)
+            }
+
+            ACTION_WIDGET_MEDIA_NEXT -> {
+                ensureAudioPlayerInitialized(context)
+                LumioAudioPlayer.nextTrack(context)
+                triggerAsyncSync(context, fetchWeather = false)
+            }
+
+            ACTION_WIDGET_MEDIA_FAV -> {
+                ensureAudioPlayerInitialized(context)
+                LumioAudioPlayer.toggleFavorite(context)
+                triggerAsyncSync(context, fetchWeather = false)
+            }
+
+            ACTION_WIDGET_MEDIA_SHUFFLE -> {
+                ensureAudioPlayerInitialized(context)
+                LumioAudioPlayer.toggleShuffle(context)
                 triggerAsyncSync(context, fetchWeather = false)
             }
 
@@ -186,6 +275,10 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
 
         const val ACTION_PIN_SUCCESS = "com.example.lumio.ACTION_PIN_SUCCESS"
         const val ACTION_WIDGET_MEDIA_TOGGLE = "com.example.lumio.ACTION_WIDGET_MEDIA_TOGGLE"
+        const val ACTION_WIDGET_MEDIA_PREV = "com.example.lumio.ACTION_WIDGET_MEDIA_PREV"
+        const val ACTION_WIDGET_MEDIA_NEXT = "com.example.lumio.ACTION_WIDGET_MEDIA_NEXT"
+        const val ACTION_WIDGET_MEDIA_FAV = "com.example.lumio.ACTION_WIDGET_MEDIA_FAV"
+        const val ACTION_WIDGET_MEDIA_SHUFFLE = "com.example.lumio.ACTION_WIDGET_MEDIA_SHUFFLE"
         const val ACTION_WIDGET_HABIT_TOGGLE = "com.example.lumio.ACTION_WIDGET_HABIT_TOGGLE"
         const val ACTION_WIDGET_CHECKLIST_NEXT = "com.example.lumio.ACTION_WIDGET_CHECKLIST_NEXT"
         const val ACTION_SHARED_STATE_CHANGED = "com.example.lumio.ACTION_SHARED_STATE_CHANGED"
@@ -198,12 +291,47 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
         private const val EXTRA_THUMB = "extra_lumio_thumb"
 
         private val providerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        private val roundedThumbCache = ConcurrentHashMap<String, Bitmap>()
+
+        private fun ensureAudioPlayerInitialized(context: Context) {
+            LumioAudioPlayer.init(context.applicationContext) { ctx ->
+                syncAllWidgetsAsync(ctx, fetchWeather = false)
+            }
+        }
+
+        private fun allProviderEntries(): List<Pair<Class<out LumioAppWidgetProvider>, WidgetSize>> = listOf(
+            LumioSmallAppWidgetProvider::class.java to WidgetSize.SIZE_2X2,
+            LumioAppWidgetProvider::class.java to WidgetSize.SIZE_4X2,
+            LumioLargeAppWidgetProvider::class.java to WidgetSize.SIZE_4X4,
+        )
+
+        private fun providerClassForSize(size: WidgetSize): Class<out LumioAppWidgetProvider> = when (size) {
+            WidgetSize.SIZE_2X2 -> LumioSmallAppWidgetProvider::class.java
+            WidgetSize.SIZE_4X2 -> LumioAppWidgetProvider::class.java
+            WidgetSize.SIZE_4X4 -> LumioLargeAppWidgetProvider::class.java
+        }
 
         private fun keyFor(id: Int, suffix: String): String = "widget_${id}_$suffix"
 
+        /**
+         * Resolves the effective Lumio grid size from Launcher cell options.
+         * Checks width BEFORE height so tall 2x2 cells on modern phones never get
+         * misclassified as 4x4.
+         */
+        internal fun resolveEffectiveSize(options: Bundle?, fallback: WidgetSize): WidgetSize {
+            if (options == null) return fallback
+            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            if (minWidth <= 0 || minHeight <= 0) return fallback
+            return when {
+                minWidth < 225 -> WidgetSize.SIZE_2X2
+                minHeight >= 230 -> WidgetSize.SIZE_4X4
+                else -> WidgetSize.SIZE_4X2
+            }
+        }
+
         fun saveDefaultConfig(context: Context, entity: SavedWidgetEntity) {
             val config = entity.toBoundConfig()
+            // Synchronous commit() ensures immediate Launcher onUpdate() reads the exact pinned widget
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                 .putString("${DEFAULT_PREFIX}_$SUFFIX_TITLE", config.title)
                 .putString("${DEFAULT_PREFIX}_$SUFFIX_TYPE", config.type.name)
@@ -211,28 +339,36 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
                 .putString("${DEFAULT_PREFIX}_$SUFFIX_THEME", config.surfaceTheme.name)
                 .putString("${DEFAULT_PREFIX}_$SUFFIX_ACCENT", config.accent.name)
                 .putString("${DEFAULT_PREFIX}_$SUFFIX_THUMB", config.thumbnailUrl)
-                .apply()
+                .commit()
         }
 
-        private fun saveConfigForId(context: Context, appWidgetId: Int, config: BoundWidgetConfig) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        private fun saveConfigForId(
+            context: Context,
+            appWidgetId: Int,
+            config: BoundWidgetConfig,
+            synchronous: Boolean = false,
+        ) {
+            val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                 .putString(keyFor(appWidgetId, SUFFIX_TITLE), config.title)
                 .putString(keyFor(appWidgetId, SUFFIX_TYPE), config.type.name)
                 .putString(keyFor(appWidgetId, SUFFIX_SIZE), config.size.name)
                 .putString(keyFor(appWidgetId, SUFFIX_THEME), config.surfaceTheme.name)
                 .putString(keyFor(appWidgetId, SUFFIX_ACCENT), config.accent.name)
                 .putString(keyFor(appWidgetId, SUFFIX_THUMB), config.thumbnailUrl)
-                .apply()
+            if (synchronous) editor.commit() else editor.apply()
         }
 
-        private fun readLatestDefaultConfig(context: Context): BoundWidgetConfig {
+        private fun readLatestDefaultConfig(
+            context: Context,
+            fallbackSize: WidgetSize = WidgetSize.SIZE_4X2,
+        ): BoundWidgetConfig {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val type = runCatching {
                 WidgetType.valueOf(prefs.getString("${DEFAULT_PREFIX}_$SUFFIX_TYPE", WidgetType.MUSIC_GLASS.name)!!)
             }.getOrDefault(WidgetType.MUSIC_GLASS)
             val size = runCatching {
-                WidgetSize.valueOf(prefs.getString("${DEFAULT_PREFIX}_$SUFFIX_SIZE", WidgetSize.SIZE_4X2.name)!!)
-            }.getOrDefault(WidgetSize.SIZE_4X2)
+                WidgetSize.valueOf(prefs.getString("${DEFAULT_PREFIX}_$SUFFIX_SIZE", fallbackSize.name)!!)
+            }.getOrDefault(fallbackSize)
             val theme = runCatching {
                 WidgetSurfaceTheme.valueOf(prefs.getString("${DEFAULT_PREFIX}_$SUFFIX_THEME", WidgetSurfaceTheme.DARK.name)!!)
             }.getOrDefault(WidgetSurfaceTheme.DARK)
@@ -244,18 +380,22 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
             return BoundWidgetConfig(title, type, size, theme, accent, thumb)
         }
 
-        private fun readOrBindConfig(context: Context, appWidgetId: Int): BoundWidgetConfig {
+        private fun readOrBindConfig(
+            context: Context,
+            appWidgetId: Int,
+            fallbackSize: WidgetSize = WidgetSize.SIZE_4X2,
+        ): BoundWidgetConfig {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val storedType = prefs.getString(keyFor(appWidgetId, SUFFIX_TYPE), null)
             if (storedType == null) {
-                val fallback = readLatestDefaultConfig(context)
-                saveConfigForId(context, appWidgetId, fallback)
+                val fallback = readLatestDefaultConfig(context, fallbackSize).copy(size = fallbackSize)
+                saveConfigForId(context, appWidgetId, fallback, synchronous = true)
                 return fallback
             }
             val type = runCatching { WidgetType.valueOf(storedType) }.getOrDefault(WidgetType.MUSIC_GLASS)
             val size = runCatching {
-                WidgetSize.valueOf(prefs.getString(keyFor(appWidgetId, SUFFIX_SIZE), WidgetSize.SIZE_4X2.name)!!)
-            }.getOrDefault(WidgetSize.SIZE_4X2)
+                WidgetSize.valueOf(prefs.getString(keyFor(appWidgetId, SUFFIX_SIZE), fallbackSize.name)!!)
+            }.getOrDefault(fallbackSize)
             val theme = runCatching {
                 WidgetSurfaceTheme.valueOf(prefs.getString(keyFor(appWidgetId, SUFFIX_THEME), WidgetSurfaceTheme.DARK.name)!!)
             }.getOrDefault(WidgetSurfaceTheme.DARK)
@@ -286,6 +426,7 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
 
         fun requestPinToHomeScreen(context: Context, entity: SavedWidgetEntity): PinWidgetResult {
             saveDefaultConfig(context, entity)
+            ensureAudioPlayerInitialized(context)
             LumioWidgetSyncJobService.scheduleAll(context)
             syncAllWidgetsAsync(context, fetchWeather = false)
 
@@ -298,20 +439,27 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
             }
 
             val config = entity.toBoundConfig()
-            val provider = ComponentName(context, LumioAppWidgetProvider::class.java)
-            val telemetry = DeviceTelemetryProvider(context).readSnapshot()
+            val targetProviderClass = providerClassForSize(config.size)
+            val provider = ComponentName(context, targetProviderClass)
+            val telemetry = runCatching { DeviceTelemetryProvider(context).readSnapshot() }
+                .getOrDefault(DeviceTelemetryState())
+
+            // Lightweight preview-only RemoteViews (no PendingIntents, compact bitmap)
+            // so Pixel Launcher / Launcher3 renders the exact Lumio widget inside the Pin dialog.
             val previewViews = buildRemoteViews(
                 context = context,
                 appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID,
                 config = config,
                 telemetry = telemetry,
+                options = null,
                 loadNetworkThumb = false,
+                forPreview = true,
             )
             val extras = Bundle().apply {
                 putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, previewViews)
             }
 
-            val callbackIntent = Intent(context, LumioAppWidgetProvider::class.java).apply {
+            val callbackIntent = Intent(context, targetProviderClass).apply {
                 action = ACTION_PIN_SUCCESS
                 putExtra(EXTRA_TITLE, config.title)
                 putExtra(EXTRA_TYPE, config.type.name)
@@ -348,27 +496,39 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
 
         suspend fun syncAllWidgetsSuspend(context: Context, fetchWeather: Boolean) {
             val manager = AppWidgetManager.getInstance(context)
-            val component = ComponentName(context, LumioAppWidgetProvider::class.java)
-            val ids = manager.getAppWidgetIds(component)
-            if (ids.isEmpty()) return
+            val allBoundIds = allProviderEntries().flatMap { (clazz, defaultSize) ->
+                val ids = manager.getAppWidgetIds(ComponentName(context, clazz))
+                ids.map { id -> id to defaultSize }
+            }
+            if (allBoundIds.isEmpty()) return
 
             val provider = DeviceTelemetryProvider(context)
-            val telemetry = if (fetchWeather) {
-                provider.syncLiveWeather(force = false)
-            } else {
-                provider.readSnapshot()
-            }
-            for (id in ids) {
-                val config = readOrBindConfig(context, id)
-                val views = buildRemoteViews(context, id, config, telemetry, loadNetworkThumb = true)
-                manager.updateAppWidget(id, views)
+            val telemetry = runCatching {
+                if (fetchWeather) provider.syncLiveWeather(force = false) else provider.readSnapshot()
+            }.getOrDefault(DeviceTelemetryState())
+
+            for ((id, defaultSize) in allBoundIds) {
+                val config = readOrBindConfig(context, id, defaultSize)
+                val options = manager.getAppWidgetOptions(id)
+                val effectiveSize = resolveEffectiveSize(options, config.size)
+                val views = buildRemoteViews(
+                    context = context,
+                    appWidgetId = id,
+                    config = config.copy(size = effectiveSize),
+                    telemetry = telemetry,
+                    options = options,
+                    loadNetworkThumb = true,
+                    forPreview = false,
+                )
+                runCatching { manager.updateAppWidget(id, views) }
             }
         }
 
         fun hasPinnedWidgets(context: Context): Boolean {
             val manager = AppWidgetManager.getInstance(context)
-            val component = ComponentName(context, LumioAppWidgetProvider::class.java)
-            return manager.getAppWidgetIds(component).isNotEmpty()
+            return allProviderEntries().any { (clazz, _) ->
+                manager.getAppWidgetIds(ComponentName(context, clazz)).isNotEmpty()
+            }
         }
 
         private fun SavedWidgetEntity.toBoundConfig(): BoundWidgetConfig = BoundWidgetConfig(
@@ -380,385 +540,198 @@ class LumioAppWidgetProvider : AppWidgetProvider() {
             thumbnailUrl = thumbnailUrl.ifBlank { resolvedType().thumbnailUrl },
         )
 
-        private data class RenderedWidgetContent(
-            val kicker: String,
-            val badge: String,
-            val title: String,
-            val subtitle: String,
-            val metaLeft: String,
-            val metaRight: String,
-            val progressPercent: Int?,
-            val showTextClock: Boolean = false,
-            val actionLabel: String? = null,
-            val actionIntentName: String? = null,
-        )
+        private fun buildActionPendingIntent(
+            context: Context,
+            appWidgetId: Int,
+            actionName: String,
+        ): PendingIntent {
+            val intent = Intent(context, LumioAppWidgetProvider::class.java).apply {
+                action = actionName
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                (appWidgetId * 31 + actionName.hashCode()) and 0x7FFFFFFF,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
 
         private fun buildRemoteViews(
             context: Context,
             appWidgetId: Int,
             config: BoundWidgetConfig,
             telemetry: DeviceTelemetryState,
+            options: Bundle?,
             loadNetworkThumb: Boolean,
+            forPreview: Boolean,
         ): RemoteViews {
-            val content = resolveWidgetContent(context, config, telemetry)
-
-            val bgRes = when (config.surfaceTheme) {
-                WidgetSurfaceTheme.LIGHT -> R.drawable.bg_lumio_widget_light
-                WidgetSurfaceTheme.DARK -> R.drawable.bg_lumio_widget_dark
-                WidgetSurfaceTheme.GLASS -> R.drawable.bg_lumio_widget_glass
-                WidgetSurfaceTheme.TONAL -> R.drawable.bg_lumio_widget_tonal
+            val layoutRes = when (config.size) {
+                WidgetSize.SIZE_2X2 -> R.layout.lumio_home_widget_small
+                WidgetSize.SIZE_4X2 -> R.layout.lumio_home_widget
+                WidgetSize.SIZE_4X4 -> R.layout.lumio_home_widget_large
             }
 
-            val isDark = config.surfaceTheme == WidgetSurfaceTheme.DARK
-            val titleColor = if (isDark) Color.parseColor("#F2F5F3") else Color.parseColor("#11211A")
-            val subColor = if (isDark) Color.parseColor("#A6B2AB") else Color.parseColor("#334C41")
-            val accentColor = when (config.accent) {
-                WidgetAccent.EMERALD -> if (isDark) Color.parseColor("#6EE7B7") else Color.parseColor("#0D5A41")
-                WidgetAccent.INDIGO -> if (isDark) Color.parseColor("#A5B4FC") else Color.parseColor("#4338CA")
-                WidgetAccent.AMBER -> if (isDark) Color.parseColor("#FCD34D") else Color.parseColor("#B45309")
-                WidgetAccent.ROSE -> if (isDark) Color.parseColor("#FDA4AF") else Color.parseColor("#BE123C")
-            }
+            val musicState = LumioAudioPlayer.currentState(context)
+            val checklist = LumioWidgetStateStore.readChecklist(context)
+            val habitDays = LumioWidgetStateStore.readHabitDays(context)
+            val cellWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+            val cellHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
 
-            val launchIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val launchPendingIntent = PendingIntent.getActivity(
-                context,
-                appWidgetId.coerceAtLeast(0),
-                launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            val renderedBitmap = LumioWidgetCanvasRenderer.render(
+                context = context,
+                config = config,
+                telemetry = telemetry,
+                musicState = musicState,
+                checklist = checklist,
+                habitDays = habitDays,
+                allowNetworkPhoto = loadNetworkThumb && !forPreview,
+                forPreview = forPreview,
+                cellWidthDp = cellWidthDp,
+                cellHeightDp = cellHeightDp,
             )
 
-            val thumbBitmap = loadRoundedThumbnailBitmap(context, config.thumbnailUrl, loadNetworkThumb)
+            return RemoteViews(context.packageName, layoutRes).apply {
+                setImageViewBitmap(R.id.lumio_widget_canvas, renderedBitmap)
 
-            return RemoteViews(context.packageName, R.layout.lumio_home_widget).apply {
-                setInt(R.id.lumio_widget_root, "setBackgroundResource", bgRes)
-
-                setTextViewText(R.id.lumio_widget_kicker, content.kicker)
-                setTextViewText(R.id.lumio_widget_badge, content.badge)
-                setTextViewText(R.id.lumio_widget_title, content.title)
-                setTextViewText(R.id.lumio_widget_subtitle, content.subtitle)
-                setTextViewText(R.id.lumio_widget_meta_left, content.metaLeft)
-                setTextViewText(R.id.lumio_widget_meta_right, content.metaRight)
-
-                setTextColor(R.id.lumio_widget_kicker, subColor)
-                setTextColor(R.id.lumio_widget_badge, accentColor)
-                setTextColor(R.id.lumio_widget_title, titleColor)
-                setTextColor(R.id.lumio_widget_clock, titleColor)
-                setTextColor(R.id.lumio_widget_subtitle, subColor)
-                setTextColor(R.id.lumio_widget_meta_left, subColor)
-                setTextColor(R.id.lumio_widget_meta_right, accentColor)
-
-                if (thumbBitmap != null) {
-                    setImageViewBitmap(R.id.lumio_widget_thumb, thumbBitmap)
-                } else {
-                    setImageViewResource(R.id.lumio_widget_thumb, resolveReferenceFallbackDrawable(config.thumbnailUrl))
-                }
-
-                if (content.showTextClock) {
-                    setViewVisibility(R.id.lumio_widget_clock, View.VISIBLE)
-                    setViewVisibility(R.id.lumio_widget_title, View.GONE)
-                } else {
-                    setViewVisibility(R.id.lumio_widget_clock, View.GONE)
-                    setViewVisibility(R.id.lumio_widget_title, View.VISIBLE)
-                }
-
-                if (content.progressPercent != null) {
-                    setViewVisibility(R.id.lumio_widget_progress, View.VISIBLE)
-                    setProgressBar(R.id.lumio_widget_progress, 100, content.progressPercent.coerceIn(0, 100), false)
-                } else {
-                    setViewVisibility(R.id.lumio_widget_progress, View.GONE)
-                }
-
-                if (content.actionLabel != null && content.actionIntentName != null) {
-                    setViewVisibility(R.id.lumio_widget_action_btn, View.VISIBLE)
-                    setTextViewText(R.id.lumio_widget_action_btn, content.actionLabel)
-                    setTextColor(R.id.lumio_widget_action_btn, accentColor)
-                    val actionIntent = Intent(context, LumioAppWidgetProvider::class.java).apply {
-                        action = content.actionIntentName
+                if (!forPreview) {
+                    val launchIntent = Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     }
-                    val actionPi = PendingIntent.getBroadcast(
+                    val launchPendingIntent = PendingIntent.getActivity(
                         context,
-                        (appWidgetId * 31 + content.actionIntentName.hashCode()) and 0x7FFFFFFF,
-                        actionIntent,
+                        appWidgetId.coerceAtLeast(0),
+                        launchIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                     )
-                    setOnClickPendingIntent(R.id.lumio_widget_action_btn, actionPi)
-                } else {
-                    setViewVisibility(R.id.lumio_widget_action_btn, View.GONE)
-                }
+                    setOnClickPendingIntent(R.id.lumio_widget_root, launchPendingIntent)
 
-                setOnClickPendingIntent(R.id.lumio_widget_root, launchPendingIntent)
-            }
-        }
+                    when (config.size) {
+                        WidgetSize.SIZE_2X2 -> {
+                            when (config.type) {
+                                WidgetType.MUSIC_GLASS -> {
+                                    setViewVisibility(R.id.lumio_hotspot_top_right, View.VISIBLE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_top_right,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_TOGGLE),
+                                    )
+                                }
 
-        private fun resolveWidgetContent(
-            context: Context,
-            config: BoundWidgetConfig,
-            telemetry: DeviceTelemetryState,
-        ): RenderedWidgetContent {
-            val sizeTag = config.size.displayLabel
-            return when (config.type) {
-                WidgetType.BATTERY -> RenderedWidgetContent(
-                    kicker = "POWER · $sizeTag",
-                    badge = if (telemetry.isCharging) telemetry.chargeSource.uppercase() else if (telemetry.isPowerSaveMode) "SAVER" else "LIVE",
-                    title = "${telemetry.batteryPercent}% ${if (telemetry.isCharging) "Charging" else "Battery"}",
-                    subtitle = telemetry.batteryStatusLabel,
-                    metaLeft = "Audio: ${telemetry.activeAudioOutputLabel}",
-                    metaRight = "${"%.1f".format(telemetry.batteryTempC)}°C",
-                    progressPercent = telemetry.batteryPercent,
-                )
+                                WidgetType.HABIT -> {
+                                    setViewVisibility(R.id.lumio_hotspot_top_right, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_bottom,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_HABIT_TOGGLE),
+                                    )
+                                }
 
-                WidgetType.STORAGE -> RenderedWidgetContent(
-                    kicker = "STORAGE · $sizeTag",
-                    badge = "${telemetry.storageFreeGb} GB Free",
-                    title = "${telemetry.storageUsedPercent}% Used (${telemetry.storageUsedGb}/${telemetry.storageTotalGb} GB)",
-                    subtitle = "RAM ${"%.1f".format(telemetry.ramUsedGb)} / ${"%.1f".format(telemetry.ramTotalGb)} GB (${telemetry.ramUsedPercent}%)",
-                    metaLeft = "${telemetry.storageFreeGb} GB available",
-                    metaRight = telemetry.lastSyncedLabel,
-                    progressPercent = telemetry.storageUsedPercent,
-                )
+                                WidgetType.NOTES -> {
+                                    setViewVisibility(R.id.lumio_hotspot_top_right, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_bottom,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_CHECKLIST_NEXT),
+                                    )
+                                }
 
-                WidgetType.WORLD_CLOCK -> {
-                    val others = telemetry.worldClocks.drop(1).take(2).joinToString(" · ") { "${it.name} ${it.time}" }
-                    val localCity = telemetry.worldClocks.firstOrNull()
-                    RenderedWidgetContent(
-                        kicker = "WORLD CLOCK · ${localCity?.name?.uppercase() ?: "LOCAL"}",
-                        badge = localCity?.offsetLabel ?: "LIVE",
-                        title = telemetry.localTimeFormatted,
-                        subtitle = others.ifEmpty { telemetry.currentDateLabel },
-                        metaLeft = telemetry.currentDateLabel,
-                        metaRight = localCity?.periodLabel ?: "Live",
-                        progressPercent = null,
-                        showTextClock = true,
-                    )
-                }
-
-                WidgetType.WEATHER_PREMIUM -> {
-                    val forecastStrip = telemetry.dailyForecast.take(3).joinToString("  ") { "${it.dayLabel} ${it.highC}°" }
-                    RenderedWidgetContent(
-                        kicker = "WEATHER · ${telemetry.weatherCity.uppercase()}",
-                        badge = "UV ${telemetry.weatherUvIndex}",
-                        title = "${telemetry.weatherTempC}° ${telemetry.weatherCondition}",
-                        subtitle = "H:${telemetry.weatherHighC}° · L:${telemetry.weatherLowC}° · Feels ${telemetry.weatherFeelsLikeC}°",
-                        metaLeft = forecastStrip.ifEmpty { "${telemetry.weatherHumidityPct}% humidity" },
-                        metaRight = "${telemetry.weatherHumidityPct}% RH",
-                        progressPercent = null,
-                    )
-                }
-
-                WidgetType.FORECAST -> {
-                    val hourlyStrip = telemetry.hourlyForecast.take(4).joinToString(" · ") { "${it.timeLabel} ${it.tempC}°" }
-                    RenderedWidgetContent(
-                        kicker = "FORECAST · ${telemetry.weatherCity.uppercase()}",
-                        badge = "${telemetry.weatherTempC}° Now",
-                        title = "${telemetry.weatherCity} · ${telemetry.weatherCondition}",
-                        subtitle = hourlyStrip.ifEmpty { "H:${telemetry.weatherHighC}° · L:${telemetry.weatherLowC}°" },
-                        metaLeft = "Feels ${telemetry.weatherFeelsLikeC}° · UV ${telemetry.weatherUvIndex}",
-                        metaRight = telemetry.lastSyncedLabel,
-                        progressPercent = null,
-                    )
-                }
-
-                WidgetType.CALENDAR, WidgetType.AGENDA, WidgetType.DAY_PLANNER -> {
-                    val next = telemetry.upcomingEvents.firstOrNull()
-                    val second = telemetry.upcomingEvents.getOrNull(1)
-                    when {
-                        !telemetry.calendarPermissionGranted -> RenderedWidgetContent(
-                            kicker = "${config.type.shortName.uppercase()} · $sizeTag",
-                            badge = telemetry.currentDateLabel,
-                            title = "Connect Device Calendar",
-                            subtitle = "Tap to allow Calendar access for live events",
-                            metaLeft = telemetry.currentMonthHeader,
-                            metaRight = "Permission",
-                            progressPercent = null,
-                        )
-
-                        next == null -> RenderedWidgetContent(
-                            kicker = "${config.type.shortName.uppercase()} · $sizeTag",
-                            badge = telemetry.currentDateLabel,
-                            title = "All Clear Today",
-                            subtitle = "No upcoming events in the next 7 days",
-                            metaLeft = telemetry.currentMonthHeader,
-                            metaRight = telemetry.lastSyncedLabel,
-                            progressPercent = null,
-                        )
-
-                        else -> RenderedWidgetContent(
-                            kicker = "${config.type.shortName.uppercase()} · ${telemetry.currentDateLabel.uppercase()}",
-                            badge = if (next.isNow) "NOW" else next.startTimeLabel,
-                            title = next.title,
-                            subtitle = buildString {
-                                append("${next.startTimeLabel} · ${next.durationLabel}")
-                                if (next.location.isNotBlank()) append(" · ${next.location}")
-                            },
-                            metaLeft = if (second != null) "Next: ${second.startTimeLabel} ${second.title}" else "${telemetry.upcomingEvents.size} upcoming",
-                            metaRight = "${telemetry.upcomingEvents.size} Events",
-                            progressPercent = null,
-                        )
-                    }
-                }
-
-                WidgetType.MUSIC_GLASS -> RenderedWidgetContent(
-                    kicker = "AUDIO · ${telemetry.activeAudioOutputLabel.uppercase()}",
-                    badge = if (telemetry.isDeviceMusicActive) "PLAYING" else "READY",
-                    title = if (telemetry.isDeviceMusicActive) "Playing on ${telemetry.activeAudioOutputLabel}" else config.title,
-                    subtitle = "Media Volume ${telemetry.mediaVolumePercent}% · Tap ▶/❚❚ to control",
-                    metaLeft = "Output: ${telemetry.activeAudioOutputLabel}",
-                    metaRight = "Vol ${telemetry.mediaVolumePercent}%",
-                    progressPercent = telemetry.mediaVolumePercent,
-                    actionLabel = if (telemetry.isDeviceMusicActive) "❚❚" else "▶",
-                    actionIntentName = ACTION_WIDGET_MEDIA_TOGGLE,
-                )
-
-                WidgetType.HABIT -> {
-                    val days = LumioWidgetStateStore.readHabitDays(context)
-                    val done = days.count { it }
-                    val pct = (done * 100) / days.size.coerceAtLeast(1)
-                    val streak = LumioWidgetStateStore.readHabitStreak(context)
-                    RenderedWidgetContent(
-                        kicker = "DAILY HABIT · $sizeTag",
-                        badge = "${streak}d Streak",
-                        title = "Deep Focus · $pct%",
-                        subtitle = "$done / 7 days completed this week",
-                        metaLeft = "Auto-synced with Lumio",
-                        metaRight = "$done/7",
-                        progressPercent = pct,
-                        actionLabel = "Log",
-                        actionIntentName = ACTION_WIDGET_HABIT_TOGGLE,
-                    )
-                }
-
-                WidgetType.NOTES -> {
-                    val items = LumioWidgetStateStore.readChecklist(context)
-                    val done = items.count { it.isDone }
-                    val total = items.size.coerceAtLeast(1)
-                    val pct = (done * 100) / total
-                    val nextOpen = items.firstOrNull { !it.isDone }
-                    RenderedWidgetContent(
-                        kicker = "NOTES · $sizeTag",
-                        badge = "$done/$total Done",
-                        title = config.title,
-                        subtitle = nextOpen?.let { "Next: ${it.text}" } ?: "All tasks completed ✓",
-                        metaLeft = "Synced checklist",
-                        metaRight = "$pct%",
-                        progressPercent = pct,
-                        actionLabel = "✓",
-                        actionIntentName = ACTION_WIDGET_CHECKLIST_NEXT,
-                    )
-                }
-
-                WidgetType.COUNTDOWN -> {
-                    val nextCal = telemetry.upcomingEvents.firstOrNull()
-                    if (nextCal != null) {
-                        val daysAway = ((nextCal.startMillis - System.currentTimeMillis()) / (1000L * 60 * 60 * 24))
-                            .toInt()
-                            .coerceAtLeast(0)
-                        RenderedWidgetContent(
-                            kicker = "COUNTDOWN · $sizeTag",
-                            badge = if (daysAway == 0) "TODAY" else "${daysAway}d LEFT",
-                            title = nextCal.title,
-                            subtitle = "${nextCal.startTimeLabel} · ${nextCal.durationLabel}",
-                            metaLeft = telemetry.currentDateLabel,
-                            metaRight = "Calendar",
-                            progressPercent = null,
-                        )
-                    } else {
-                        RenderedWidgetContent(
-                            kicker = "COUNTDOWN · $sizeTag",
-                            badge = "LIVE",
-                            title = config.title,
-                            subtitle = "${telemetry.currentDateLabel} · ${config.type.defaultSummary}",
-                            metaLeft = telemetry.currentMonthHeader,
-                            metaRight = telemetry.lastSyncedLabel,
-                            progressPercent = 76,
-                        )
-                    }
-                }
-
-                WidgetType.TRACK_HUB, WidgetType.DELIVERY -> RenderedWidgetContent(
-                    kicker = "${config.type.shortName.uppercase()} · $sizeTag",
-                    badge = telemetry.currentDateLabel,
-                    title = config.title,
-                    subtitle = config.type.defaultSummary,
-                    metaLeft = "Auto-synced",
-                    metaRight = telemetry.lastSyncedLabel,
-                    progressPercent = 75,
-                )
-            }
-        }
-
-        private fun loadRoundedThumbnailBitmap(
-            context: Context,
-            url: String,
-            allowNetwork: Boolean,
-        ): Bitmap? {
-            roundedThumbCache[url]?.let { if (!it.isRecycled) return it }
-
-            var rawBitmap: Bitmap? = null
-            if (allowNetwork && url.startsWith("http")) {
-                rawBitmap = runCatching {
-                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 4000
-                        readTimeout = 4000
-                    }
-                    try {
-                        if (conn.responseCode in 200..299) {
-                            conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                        } else {
-                            null
+                                else -> {
+                                    setViewVisibility(R.id.lumio_hotspot_top_right, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                }
+                            }
                         }
-                    } finally {
-                        conn.disconnect()
+
+                        WidgetSize.SIZE_4X2 -> {
+                            when (config.type) {
+                                WidgetType.MUSIC_GLASS -> {
+                                    setViewVisibility(R.id.lumio_hotspot_primary, View.VISIBLE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_primary,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_TOGGLE),
+                                    )
+                                }
+
+                                WidgetType.HABIT -> {
+                                    setViewVisibility(R.id.lumio_hotspot_primary, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_bottom,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_HABIT_TOGGLE),
+                                    )
+                                }
+
+                                WidgetType.NOTES -> {
+                                    setViewVisibility(R.id.lumio_hotspot_primary, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_bottom,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_CHECKLIST_NEXT),
+                                    )
+                                }
+
+                                else -> {
+                                    setViewVisibility(R.id.lumio_hotspot_primary, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                }
+                            }
+                        }
+
+                        WidgetSize.SIZE_4X4 -> {
+                            when (config.type) {
+                                WidgetType.MUSIC_GLASS -> {
+                                    setViewVisibility(R.id.lumio_music_controls_bar, View.VISIBLE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_shuffle,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_SHUFFLE),
+                                    )
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_prev,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_PREV),
+                                    )
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_play,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_TOGGLE),
+                                    )
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_next,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_NEXT),
+                                    )
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_fav,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_FAV),
+                                    )
+                                }
+
+                                WidgetType.HABIT -> {
+                                    setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_bottom,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_HABIT_TOGGLE),
+                                    )
+                                }
+
+                                WidgetType.NOTES -> {
+                                    setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_hotspot_bottom,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_CHECKLIST_NEXT),
+                                    )
+                                }
+
+                                else -> {
+                                    setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                }
+                            }
+                        }
                     }
-                }.getOrNull()
+                }
             }
-
-            val isVelvetFallback = rawBitmap == null &&
-                resolveReferenceFallbackDrawable(url) == R.drawable.img_album_velvet_1797015226594
-
-            if (rawBitmap == null) {
-                val resId = resolveReferenceFallbackDrawable(url)
-                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                rawBitmap = BitmapFactory.decodeResource(context.resources, resId, opts)
-            }
-
-            val source = rawBitmap ?: return null
-            val rounded = createRoundedSquareBitmap(
-                source = source,
-                targetSizePx = 156,
-                cornerRadiusPx = 36f,
-                trimBorderFraction = if (isVelvetFallback) 0.06f else 0f,
-            )
-            if (rounded != source) {
-                source.recycle()
-            }
-            roundedThumbCache[url] = rounded
-            return rounded
-        }
-
-        private fun createRoundedSquareBitmap(
-            source: Bitmap,
-            targetSizePx: Int,
-            cornerRadiusPx: Float,
-            trimBorderFraction: Float,
-        ): Bitmap {
-            val out = Bitmap.createBitmap(targetSizePx, targetSizePx, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            val dstRect = RectF(0f, 0f, targetSizePx.toFloat(), targetSizePx.toFloat())
-            canvas.drawRoundRect(dstRect, cornerRadiusPx, cornerRadiusPx, paint)
-            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-
-            val minDim = minOf(source.width, source.height)
-            val inset = (minDim * trimBorderFraction).toInt()
-            val cropSide = (minDim - inset * 2).coerceAtLeast(1)
-            val left = (source.width - cropSide) / 2
-            val top = (source.height - cropSide) / 2
-            val srcRect = Rect(left, top, left + cropSide, top + cropSide)
-
-            canvas.drawBitmap(source, srcRect, Rect(0, 0, targetSizePx, targetSizePx), paint)
-            return out
         }
     }
 }

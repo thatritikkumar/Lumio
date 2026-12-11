@@ -1,6 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,6 +94,9 @@ fun StudioScreen(
     onSelectAccent: (WidgetAccent) -> Unit,
     onToggleMusicPlay: () -> Unit,
     onToggleMusicFavorite: () -> Unit,
+    onMusicPrevious: () -> Unit = {},
+    onMusicNext: () -> Unit = {},
+    onToggleMusicShuffle: () -> Unit = {},
     onToggleChecklistItem: (Int) -> Unit,
     onToggleHabitDay: (Int) -> Unit,
     onPinToHome: () -> Unit,
@@ -237,6 +250,12 @@ fun StudioScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 268.dp)
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            )
+                        )
                         .clip(RoundedCornerShape(24.dp))
                         .background(stageGradient)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(24.dp)),
@@ -316,30 +335,49 @@ fun StudioScreen(
                             }
                         }
 
-                        // Centered Live Preview Widget
-                        Box(
+                        // Centered Live Preview Widget with smooth size transitions
+                        AnimatedContent(
+                            targetState = draft.widgetSize,
+                            transitionSpec = {
+                                (fadeIn(tween(180)) + scaleIn(
+                                    initialScale = 0.96f,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                )) togetherWith (fadeOut(tween(110)) + scaleOut(
+                                    targetScale = 0.96f,
+                                    animationSpec = tween(110),
+                                ))
+                            },
+                            contentAlignment = Alignment.Center,
+                            label = "studioWidgetSizeTransition",
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 12.dp, bottom = 4.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            LumioWidgetCard(
-                                widgetType = draft.widgetType,
-                                size = draft.widgetSize,
-                                surfaceTheme = draft.surfaceTheme,
-                                accent = draft.accent,
-                                telemetry = uiState.telemetry,
-                                musicState = uiState.musicState,
-                                checklistItems = uiState.checklistItems,
-                                habitDays = uiState.habitDaysCompleted,
-                                cornerRadius = 24.dp,
-                                opacityFraction = 1f,
-                                customTitle = draft.customTitle,
-                                onToggleMusicPlay = onToggleMusicPlay,
-                                onToggleMusicFavorite = onToggleMusicFavorite,
-                                onToggleChecklistItem = onToggleChecklistItem,
-                                onToggleHabitDay = onToggleHabitDay,
-                            )
+                        ) { targetSize ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                LumioWidgetCard(
+                                    widgetType = draft.widgetType,
+                                    size = targetSize,
+                                    surfaceTheme = draft.surfaceTheme,
+                                    accent = draft.accent,
+                                    telemetry = uiState.telemetry,
+                                    musicState = uiState.musicState,
+                                    checklistItems = uiState.checklistItems,
+                                    habitDays = uiState.habitDaysCompleted,
+                                    cornerRadius = 24.dp,
+                                    opacityFraction = 1f,
+                                    customTitle = draft.customTitle,
+                                    onToggleMusicPlay = onToggleMusicPlay,
+                                    onToggleMusicFavorite = onToggleMusicFavorite,
+                                    onMusicPrevious = onMusicPrevious,
+                                    onMusicNext = onMusicNext,
+                                    onToggleMusicShuffle = onToggleMusicShuffle,
+                                    onToggleChecklistItem = onToggleChecklistItem,
+                                    onToggleHabitDay = onToggleHabitDay,
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(1.dp))

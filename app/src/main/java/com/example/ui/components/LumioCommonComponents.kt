@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -27,13 +28,15 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,12 +49,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.WidgetSurfacePalette
 import com.example.viewmodel.LumioTab
@@ -141,46 +147,42 @@ fun LumioNetworkImage(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(14.dp),
 ) {
-    val fallbackRes = resolveReferenceFallbackDrawable(url)
-    val needsEdgeCrop = fallbackRes == com.example.R.drawable.img_album_velvet_1797015226594
-    SubcomposeAsyncImage(
-        model = url,
-        contentDescription = contentDescription,
-        contentScale = ContentScale.Crop,
+    val context = LocalContext.current
+    val fallbackRes = remember(url) { resolveReferenceFallbackDrawable(url) }
+    val needsFallbackEdgeCrop = fallbackRes == com.example.R.drawable.img_album_velvet_1797015226594
+    var loadedRemote by remember(url) { mutableStateOf(false) }
+
+    val request = remember(context, url) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .crossfade(180)
+            .build()
+    }
+    val fallbackPainter = painterResource(id = fallbackRes)
+
+    Box(
         modifier = modifier.clip(shape),
-        loading = {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(id = fallbackRes),
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (needsEdgeCrop) {
-                            Modifier.graphicsLayer(scaleX = 1.12f, scaleY = 1.12f)
-                        } else {
-                            Modifier
-                        }
-                    ),
-            )
-        },
-        error = {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(id = fallbackRes),
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (needsEdgeCrop) {
-                            Modifier.graphicsLayer(scaleX = 1.12f, scaleY = 1.12f)
-                        } else {
-                            Modifier
-                        }
-                    ),
-            )
-        },
-    )
+    ) {
+        AsyncImage(
+            model = request,
+            contentDescription = contentDescription,
+            placeholder = fallbackPainter,
+            error = fallbackPainter,
+            fallback = fallbackPainter,
+            contentScale = ContentScale.Crop,
+            onSuccess = { loadedRemote = true },
+            onError = { loadedRemote = false },
+            modifier = Modifier
+                .matchParentSize()
+                .then(
+                    if (needsFallbackEdgeCrop && !loadedRemote) {
+                        Modifier.graphicsLayer(scaleX = 1.12f, scaleY = 1.12f)
+                    } else {
+                        Modifier
+                    }
+                ),
+        )
+    }
 }
 
 @Composable
@@ -192,9 +194,23 @@ fun LumioWidgetCardContainer(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
-    val bgColor by animateColorAsState(targetValue = palette.background, label = "widgetBg")
-    val borderColor by animateColorAsState(targetValue = palette.border, label = "widgetBorder")
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val colorSpec = remember { spring<Color>(stiffness = Spring.StiffnessMediumLow) }
+    val bgColor by animateColorAsState(targetValue = palette.background, animationSpec = colorSpec, label = "widgetBg")
+    val borderColor by animateColorAsState(targetValue = palette.border, animationSpec = colorSpec, label = "widgetBorder")
+
+    val glassBrush = remember(isGlass, bgColor) {
+        if (isGlass) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    bgColor.copy(alpha = (bgColor.alpha + 0.14f).coerceAtMost(0.95f)),
+                    bgColor,
+                )
+            )
+        } else {
+            null
+        }
+    }
 
     val baseModifier = modifier
         .shadow(
@@ -205,15 +221,8 @@ fun LumioWidgetCardContainer(
         )
         .clip(shape)
         .then(
-            if (isGlass) {
-                Modifier.background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            bgColor.copy(alpha = (bgColor.alpha + 0.14f).coerceAtMost(0.95f)),
-                            bgColor,
-                        )
-                    )
-                )
+            if (glassBrush != null) {
+                Modifier.background(brush = glassBrush)
             } else {
                 Modifier.background(bgColor)
             }

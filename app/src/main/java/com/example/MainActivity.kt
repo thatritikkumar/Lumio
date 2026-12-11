@@ -237,6 +237,9 @@ private fun LumioAppContent(
                     onSelectCategory = viewModel::selectCategory,
                     onToggleMusicPlay = viewModel::toggleMusicPlay,
                     onToggleMusicFavorite = viewModel::toggleMusicFavorite,
+                    onMusicPrevious = viewModel::skipMusicPrevious,
+                    onMusicNext = viewModel::skipMusicNext,
+                    onToggleMusicShuffle = viewModel::toggleMusicShuffle,
                     onToggleChecklistItem = viewModel::toggleChecklistItem,
                     onToggleHabitDay = viewModel::toggleHabitDay,
                     onOpenWidgetInStudio = { type, size ->
@@ -266,6 +269,9 @@ private fun LumioAppContent(
                     onSelectAccent = viewModel::updateStudioAccent,
                     onToggleMusicPlay = viewModel::toggleMusicPlay,
                     onToggleMusicFavorite = viewModel::toggleMusicFavorite,
+                    onMusicPrevious = viewModel::skipMusicPrevious,
+                    onMusicNext = viewModel::skipMusicNext,
+                    onToggleMusicShuffle = viewModel::toggleMusicShuffle,
                     onToggleChecklistItem = viewModel::toggleChecklistItem,
                     onToggleHabitDay = viewModel::toggleHabitDay,
                     onPinToHome = {

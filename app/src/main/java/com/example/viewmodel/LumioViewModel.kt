@@ -16,6 +16,7 @@ import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.audio.LumioAudioPlayer
 import com.example.data.local.LumioDatabase
 import com.example.data.local.SavedWidgetEntity
 import com.example.data.preferences.LumioPreferences
@@ -91,7 +92,6 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedCategory = MutableStateFlow(WidgetCategory.ALL)
     private val _telemetry = MutableStateFlow(repository.readTelemetry())
     private val _studioDraft = MutableStateFlow(StudioDraftState())
-    private val _musicState = MutableStateFlow(buildMusicStateFromTelemetry(_telemetry.value, favorite = true))
     private val _checklist = MutableStateFlow(LumioWidgetStateStore.readChecklist(appContext))
     private val _habitDays = MutableStateFlow(LumioWidgetStateStore.readHabitDays(appContext))
 
@@ -173,7 +173,7 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
         base.copy(telemetry = tel)
     }.combine(_studioDraft) { base, draft ->
         base.copy(studioDraft = draft)
-    }.combine(_musicState) { base, music ->
+    }.combine(LumioAudioPlayer.state) { base, music ->
         base.copy(musicState = music)
     }.combine(_checklist) { base, list ->
         base.copy(checklistItems = list)
@@ -186,6 +186,9 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     init {
+        LumioAudioPlayer.init(appContext) { ctx ->
+            LumioAppWidgetProvider.syncAllWidgetsAsync(ctx, fetchWeather = false)
+        }
         registerReactiveAutoSync()
         LumioWidgetSyncJobService.scheduleAll(appContext)
         refreshDeviceTelemetry(fetchWeather = true, pushToHomeWidgets = true)
@@ -279,29 +282,10 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
                 repository.readTelemetry()
             }
             _telemetry.value = snapshot
-            _musicState.update { current ->
-                buildMusicStateFromTelemetry(snapshot, favorite = current.isFavorite)
-            }
             if (pushToHomeWidgets) {
                 LumioAppWidgetProvider.syncAllWidgetsSuspend(appContext, fetchWeather = false)
             }
         }
-    }
-
-    private fun buildMusicStateFromTelemetry(
-        telemetry: DeviceTelemetryState,
-        favorite: Boolean,
-    ): MusicPlaybackState {
-        return MusicPlaybackState(
-            title = if (telemetry.isDeviceMusicActive) "Playing Audio" else "Velvet Horizon",
-            artist = "${telemetry.activeAudioOutputLabel} · Vol ${telemetry.mediaVolumePercent}%",
-            qualityBadge = if (telemetry.isDeviceMusicActive) "Playing" else telemetry.activeAudioOutputLabel,
-            isPlaying = telemetry.isDeviceMusicActive,
-            isFavorite = favorite,
-            progressFraction = (telemetry.mediaVolumePercent / 100f).coerceIn(0.05f, 1f),
-            elapsedLabel = if (telemetry.isDeviceMusicActive) "LIVE" else "READY",
-            totalLabel = "${telemetry.mediaVolumePercent}%",
-        )
     }
 
     fun completeOnboarding() {
@@ -446,16 +430,23 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleMusicPlay() {
-        repository.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-        _musicState.update { it.copy(isPlaying = !it.isPlaying) }
-        viewModelScope.launch {
-            delay(350L)
-            refreshDeviceTelemetry(fetchWeather = false, pushToHomeWidgets = true)
-        }
+        LumioAudioPlayer.togglePlayPause(appContext)
+    }
+
+    fun skipMusicPrevious() {
+        LumioAudioPlayer.previousTrack(appContext)
+    }
+
+    fun skipMusicNext() {
+        LumioAudioPlayer.nextTrack(appContext)
     }
 
     fun toggleMusicFavorite() {
-        _musicState.update { it.copy(isFavorite = !it.isFavorite) }
+        LumioAudioPlayer.toggleFavorite(appContext)
+    }
+
+    fun toggleMusicShuffle() {
+        LumioAudioPlayer.toggleShuffle(appContext)
     }
 
     fun toggleChecklistItem(itemId: Int) {

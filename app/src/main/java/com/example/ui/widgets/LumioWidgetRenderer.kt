@@ -28,6 +28,9 @@ fun LumioWidgetCard(
     customTitle: String? = null,
     onToggleMusicPlay: () -> Unit = {},
     onToggleMusicFavorite: () -> Unit = {},
+    onMusicPrevious: () -> Unit = {},
+    onMusicNext: () -> Unit = {},
+    onToggleMusicShuffle: () -> Unit = {},
     onToggleChecklistItem: (Int) -> Unit = {},
     onToggleHabitDay: (Int) -> Unit = {},
     onCardClick: (() -> Unit)? = null,
@@ -51,6 +54,9 @@ fun LumioWidgetCard(
             customTitle = customTitle,
             onTogglePlay = onToggleMusicPlay,
             onToggleFavorite = onToggleMusicFavorite,
+            onPrevious = onMusicPrevious,
+            onNext = onMusicNext,
+            onToggleShuffle = onToggleMusicShuffle,
             onCardClick = onCardClick,
         )
 
