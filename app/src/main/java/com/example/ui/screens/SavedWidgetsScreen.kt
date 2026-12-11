@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LightMode
@@ -68,6 +69,7 @@ fun SavedWidgetsScreen(
     onToggleAppTheme: () -> Unit,
     onSelectSyncMode: (SyncMode) -> Unit,
     onEditWidget: (SavedWidgetEntity) -> Unit,
+    onPinWidget: (SavedWidgetEntity) -> Unit,
     onDeleteWidget: (SavedWidgetEntity) -> Unit,
     onBrowseGallery: () -> Unit,
 ) {
@@ -196,7 +198,7 @@ fun SavedWidgetsScreen(
                             ) {
                                 Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF10B981)))
                                 Text(
-                                    text = uiState.syncMode.label,
+                                    text = "${uiState.syncMode.label} · Auto",
                                     fontFamily = MonoFontFamily,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -280,7 +282,7 @@ fun SavedWidgetsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "Tap Edit to customize",
+                            text = "Tap Pin or Edit",
                             fontFamily = MonoFontFamily,
                             fontSize = 10.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -318,6 +320,7 @@ fun SavedWidgetsScreen(
                         SavedWidgetRowCard(
                             entity = entity,
                             isDark = isDark,
+                            onPin = { onPinWidget(entity) },
                             onEdit = { onEditWidget(entity) },
                             onDelete = { onDeleteWidget(entity) },
                         )
@@ -371,6 +374,7 @@ fun SavedWidgetsScreen(
 private fun SavedWidgetRowCard(
     entity: SavedWidgetEntity,
     isDark: Boolean,
+    onPin: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -440,14 +444,28 @@ private fun SavedWidgetRowCard(
             }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            IconButton(
+                onClick = onPin,
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("saved_pin_${entity.id}"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AddToHomeScreen,
+                    contentDescription = "Add ${entity.customTitle} to Home Screen",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .clickable(onClick = onEdit)
                     .testTag("saved_edit_${entity.id}")
-                    .padding(horizontal = 13.dp, vertical = 8.dp),
+                    .padding(horizontal = 11.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -460,7 +478,7 @@ private fun SavedWidgetRowCard(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                     contentDescription = "Edit ${entity.customTitle}",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(14.dp),
                 )
             }
 

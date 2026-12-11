@@ -62,11 +62,12 @@ import com.example.ui.theme.resolvePillBg
 import com.example.ui.theme.resolvePrimaryColor
 import com.example.ui.theme.resolveTextColor
 
-// 08. Lumio Weather Premium (Atmospheric photo-backed card)
+// 08. Lumio Weather Premium (Live Open-Meteo weather + atmospheric photo card)
 @Composable
 fun WeatherPremiumWidget(
     size: WidgetSize,
     cornerRadius: Dp,
+    telemetry: DeviceTelemetryState,
     onCardClick: (() -> Unit)?,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -76,6 +77,17 @@ fun WeatherPremiumWidget(
         WidgetSize.SIZE_4X4 -> Modifier.fillMaxWidth().height(268.dp)
     }
 
+    val city = telemetry.weatherCity
+    val temp = "${telemetry.weatherTempC}°"
+    val cond = telemetry.weatherCondition
+    val hiLo = "H:${telemetry.weatherHighC}° · L:${telemetry.weatherLowC}°"
+    val uvLabel = when {
+        telemetry.weatherUvIndex <= 2 -> "UV ${telemetry.weatherUvIndex} Low"
+        telemetry.weatherUvIndex <= 5 -> "UV ${telemetry.weatherUvIndex} Mod"
+        else -> "UV ${telemetry.weatherUvIndex} High"
+    }
+    val days = telemetry.dailyForecast
+
     Box(
         modifier = heightModifier
             .shadow(8.dp, shape)
@@ -84,7 +96,7 @@ fun WeatherPremiumWidget(
     ) {
         LumioNetworkImage(
             url = LumioImageUrls.WEATHER_SEOUL_SKY,
-            contentDescription = "Seoul atmospheric sky",
+            contentDescription = "$city atmospheric sky",
             modifier = Modifier.fillMaxSize(),
             shape = shape,
         )
@@ -107,36 +119,38 @@ fun WeatherPremiumWidget(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                GlassOverlayPill(if (size == WidgetSize.SIZE_4X2) "Seoul · 4×2" else "Seoul")
-                GlassOverlayPill(if (size == WidgetSize.SIZE_2X2) "UV 2" else "UV 2 Low")
+                GlassOverlayPill(if (size == WidgetSize.SIZE_4X2) "$city · 4×2" else city)
+                GlassOverlayPill(if (size == WidgetSize.SIZE_2X2) "UV ${telemetry.weatherUvIndex}" else uvLabel)
             }
 
             when (size) {
                 WidgetSize.SIZE_2X2 -> {
                     Column {
-                        Text("14°", fontFamily = DisplayFontFamily, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("Partly Cloudy", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("H:19° · L:9°", fontSize = 10.sp, color = Color.White.copy(alpha = 0.88f))
+                        Text(temp, fontFamily = DisplayFontFamily, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(cond, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(hiLo, fontSize = 10.sp, color = Color.White.copy(alpha = 0.88f))
                     }
                 }
 
                 WidgetSize.SIZE_4X2 -> {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                        Column {
-                            Text("14°", fontFamily = DisplayFontFamily, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Partly Cloudy · H:19° L:9°", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(temp, fontFamily = DisplayFontFamily, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("$cond · $hiLo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF020617).copy(alpha = 0.55f))
-                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            MiniDayCol("Sat", "19°")
-                            MiniDayCol("Sun", "21°")
-                            MiniDayCol("Mon", "17°")
+                        if (days.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFF020617).copy(alpha = 0.55f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                days.take(3).forEach { day ->
+                                    MiniDayCol(day.dayLabel, "${day.highC}°")
+                                }
+                            }
                         }
                     }
                 }
@@ -145,28 +159,28 @@ fun WeatherPremiumWidget(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                             Column {
-                                Text("14°", fontFamily = DisplayFontFamily, fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                Text("Partly Cloudy", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                Text(temp, fontFamily = DisplayFontFamily, fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(cond, style = MaterialTheme.typography.titleMedium, color = Color.White)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("H: 19° · L: 9°", fontSize = 12.sp, color = Color.White)
-                                Text("Feels 13° · 54% RH", fontSize = 12.sp, color = Color.White.copy(alpha = 0.88f))
+                                Text(hiLo, fontSize = 12.sp, color = Color.White)
+                                Text("Feels ${telemetry.weatherFeelsLikeC}° · ${telemetry.weatherHumidityPct}% RH", fontSize = 12.sp, color = Color.White.copy(alpha = 0.88f))
                             }
                         }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF020617).copy(alpha = 0.55f))
-                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
-                                .padding(8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            ForecastDayCol("Sat", "19°", "9°", highlighted = true, modifier = Modifier.weight(1f))
-                            ForecastDayCol("Sun", "21°", "10°", highlighted = false, modifier = Modifier.weight(1f))
-                            ForecastDayCol("Mon", "17°", "8°", highlighted = false, modifier = Modifier.weight(1f))
-                            ForecastDayCol("Tue", "14°", "7°", highlighted = false, modifier = Modifier.weight(1f))
-                            ForecastDayCol("Wed", "18°", "9°", highlighted = false, modifier = Modifier.weight(1f))
+                        if (days.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFF020617).copy(alpha = 0.55f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                                    .padding(8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                days.take(5).forEachIndexed { idx, day ->
+                                    ForecastDayCol(day.dayLabel, "${day.highC}°", "${day.lowC}°", highlighted = idx == 0, modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
@@ -211,13 +225,14 @@ private fun ForecastDayCol(day: String, high: String, low: String, highlighted: 
     }
 }
 
-// 09. Lumio Forecast
+// 09. Lumio Forecast (Live Open-Meteo hourly forecast)
 @Composable
 fun ForecastWidget(
     size: WidgetSize,
     palette: WidgetSurfacePalette,
     isGlass: Boolean,
     cornerRadius: Dp,
+    telemetry: DeviceTelemetryState,
     onCardClick: (() -> Unit)?,
 ) {
     val blueText = if (palette.isDarkSurface) Color(0xFF93C5FD) else Color(0xFF1E40AF)
@@ -225,26 +240,37 @@ fun ForecastWidget(
     val sunColor = if (palette.isDarkSurface) AccentAmberLight else Color(0xFFD97706)
     val cloudBlue = if (palette.isDarkSurface) Color(0xFF60A5FA) else Color(0xFF2563EB)
 
+    val cityUpper = telemetry.weatherCity.uppercase()
+    val hourly = telemetry.hourlyForecast
+    val h0 = hourly.getOrNull(0)
+    val h1 = hourly.getOrNull(1)
+
+    fun weatherIconForCode(code: Int): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when {
+        code == 0 || code == 1 -> Icons.Rounded.WbSunny to sunColor
+        code == 2 -> Icons.Rounded.FilterDrama to cloudBlue
+        else -> Icons.Rounded.Cloud to palette.textSubtle
+    }
+
     when (size) {
         WidgetSize.SIZE_2X2 -> {
             LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.size(168.dp)) {
                 Column(modifier = Modifier.fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("SF", fontFamily = MonoFontFamily, fontSize = 10.sp, color = palette.textSubtle)
-                        WidgetBadgePill("16°", blueBg, blueText)
+                        Text(cityUpper.take(6), fontFamily = MonoFontFamily, fontSize = 10.sp, color = palette.textSubtle, maxLines = 1)
+                        WidgetBadgePill("${telemetry.weatherTempC}°", blueBg, blueText)
                     }
                     Text("Hourly", fontFamily = DisplayFontFamily, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         WidgetInnerBox(palette = palette, cornerRadius = 12.dp, modifier = Modifier.weight(1f)) {
                             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Now", fontSize = 9.5.sp, color = palette.textSecondary)
-                                Text("16°", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                Text(h0?.timeLabel ?: "Now", fontSize = 9.5.sp, color = palette.textSecondary)
+                                Text("${h0?.tempC ?: telemetry.weatherTempC}°", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                             }
                         }
                         WidgetInnerBox(palette = palette, cornerRadius = 12.dp, modifier = Modifier.weight(1f)) {
                             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("1 PM", fontSize = 9.5.sp, color = palette.textSecondary)
-                                Text("18°", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                Text(h1?.timeLabel ?: "+1h", fontSize = 9.5.sp, color = palette.textSecondary)
+                                Text("${h1?.tempC ?: telemetry.weatherHighC}°", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                             }
                         }
                     }
@@ -256,14 +282,21 @@ fun ForecastWidget(
             LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("SAN FRANCISCO · 4×2", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
-                        WidgetBadgePill("16° Now", blueBg, blueText)
+                        Text("$cityUpper · 4×2", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        WidgetBadgePill("${telemetry.weatherTempC}° Now", blueBg, blueText)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HourlyTile(palette, "Now", Icons.Rounded.FilterDrama, cloudBlue, "16°", Modifier.weight(1f))
-                        HourlyTile(palette, "1 PM", Icons.Rounded.WbSunny, sunColor, "18°", Modifier.weight(1f))
-                        HourlyTile(palette, "2 PM", Icons.Rounded.FilterDrama, cloudBlue, "17°", Modifier.weight(1f))
-                        HourlyTile(palette, "3 PM", Icons.Rounded.Cloud, palette.textSubtle, "15°", Modifier.weight(1f))
+                        val tiles = hourly.take(4)
+                        if (tiles.isNotEmpty()) {
+                            tiles.forEach { pt ->
+                                val (icon, tint) = weatherIconForCode(pt.weatherCode)
+                                HourlyTile(palette, pt.timeLabel, icon, tint, "${pt.tempC}°", Modifier.weight(1f))
+                            }
+                        } else {
+                            HourlyTile(palette, "Now", Icons.Rounded.FilterDrama, cloudBlue, "${telemetry.weatherTempC}°", Modifier.weight(1f))
+                            HourlyTile(palette, "High", Icons.Rounded.WbSunny, sunColor, "${telemetry.weatherHighC}°", Modifier.weight(1f))
+                            HourlyTile(palette, "Low", Icons.Rounded.Cloud, palette.textSubtle, "${telemetry.weatherLowC}°", Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -273,40 +306,45 @@ fun ForecastWidget(
             LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text("SAN FRANCISCO · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("$cityUpper · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("Hourly Forecast", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
                         }
-                        WidgetBadgePill("16° Now", blueBg, blueText)
+                        WidgetBadgePill("${telemetry.weatherTempC}° Now", blueBg, blueText)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val (icon0, tint0) = weatherIconForCode(h0?.weatherCode ?: telemetry.weatherCode)
+                        val (icon1, tint1) = weatherIconForCode(h1?.weatherCode ?: telemetry.weatherCode)
                         WidgetInnerBox(palette = palette, cornerRadius = 16.dp, modifier = Modifier.weight(1f)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
-                                    Text("NOW", fontSize = 10.sp, color = palette.textSecondary)
-                                    Text("16°", fontFamily = DisplayFontFamily, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                                    Text("Partly Cloudy", fontSize = 11.sp, color = palette.textSecondary)
+                                    Text((h0?.timeLabel ?: "NOW").uppercase(), fontSize = 10.sp, color = palette.textSecondary)
+                                    Text("${h0?.tempC ?: telemetry.weatherTempC}°", fontFamily = DisplayFontFamily, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                    Text(h0?.condition ?: telemetry.weatherCondition, fontSize = 11.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Icon(Icons.Rounded.FilterDrama, contentDescription = null, tint = cloudBlue, modifier = Modifier.size(24.dp))
+                                Icon(icon0, contentDescription = null, tint = tint0, modifier = Modifier.size(24.dp))
                             }
                         }
                         WidgetInnerBox(palette = palette, cornerRadius = 16.dp, modifier = Modifier.weight(1f)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
-                                    Text("1 PM", fontSize = 10.sp, color = palette.textSecondary)
-                                    Text("18°", fontFamily = DisplayFontFamily, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                                    Text("Sunny", fontSize = 11.sp, color = palette.textSecondary)
+                                    Text((h1?.timeLabel ?: "+1H").uppercase(), fontSize = 10.sp, color = palette.textSecondary)
+                                    Text("${h1?.tempC ?: telemetry.weatherHighC}°", fontFamily = DisplayFontFamily, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                    Text(h1?.condition ?: telemetry.weatherCondition, fontSize = 11.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Icon(Icons.Rounded.WbSunny, contentDescription = null, tint = sunColor, modifier = Modifier.size(24.dp))
+                                Icon(icon1, contentDescription = null, tint = tint1, modifier = Modifier.size(24.dp))
                             }
                         }
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("2 PM" to "17°", "3 PM" to "15°", "4 PM" to "14°", "5 PM" to "12°").forEach { (t, deg) ->
-                            WidgetInnerBox(palette = palette, cornerRadius = 14.dp, modifier = Modifier.weight(1f)) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(t, fontSize = 10.sp, color = palette.textSecondary)
-                                    Text(deg, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                    val tail = hourly.drop(2).take(4)
+                    if (tail.isNotEmpty()) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            tail.forEach { pt ->
+                                WidgetInnerBox(palette = palette, cornerRadius = 14.dp, modifier = Modifier.weight(1f)) {
+                                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(pt.timeLabel, fontSize = 10.sp, color = palette.textSecondary)
+                                        Text("${pt.tempC}°", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                    }
                                 }
                             }
                         }
@@ -378,18 +416,18 @@ fun BatteryWidget(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         CircularProgressRing(progress = progress, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 48.dp) {
                             Icon(Icons.Rounded.Bolt, contentDescription = "Power", tint = accentPrimary, modifier = Modifier.size(20.dp))
                         }
                         Column {
                             Text("$pct%", fontFamily = DisplayFontFamily, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                            Text(telemetry.batteryStatusLabel, fontSize = 11.5.sp, color = palette.textSecondary)
+                            Text(telemetry.batteryStatusLabel, fontSize = 11.5.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DevicePillTile(palette, "Buds3", "${telemetry.budsPercent}%")
-                        DevicePillTile(palette, "Watch", "${telemetry.watchPercent}%")
+                        DevicePillTile(palette, "Temp", "${"%.0f".format(telemetry.batteryTempC)}°C")
+                        DevicePillTile(palette, "Audio", "${telemetry.mediaVolumePercent}%")
                     }
                 }
             }
@@ -399,8 +437,16 @@ fun BatteryWidget(
             LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("POWER · DEVICES · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
-                        WidgetBadgePill(if (telemetry.isCharging) "Fast Charging" else "On Battery", accentPillBg, accentText)
+                        Text("POWER · DEVICE · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
+                        WidgetBadgePill(
+                            text = when {
+                                telemetry.isCharging -> "${telemetry.chargeSource} Charging"
+                                telemetry.isPowerSaveMode -> "Power Saver"
+                                else -> "On Battery"
+                            },
+                            bgColor = accentPillBg,
+                            textColor = accentText,
+                        )
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
@@ -412,9 +458,9 @@ fun BatteryWidget(
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DeviceStatTile(palette, "Phone", "$pct%", Modifier.weight(1f))
-                        DeviceStatTile(palette, "Buds3 Pro", "${telemetry.budsPercent}%", Modifier.weight(1f))
-                        DeviceStatTile(palette, "Watch", "${telemetry.watchPercent}%", Modifier.weight(1f))
+                        DeviceStatTile(palette, "Source", telemetry.chargeSource, Modifier.weight(1f))
+                        DeviceStatTile(palette, "Temp", "${"%.1f".format(telemetry.batteryTempC)}°C", Modifier.weight(1f))
+                        DeviceStatTile(palette, "Output", telemetry.activeAudioOutputLabel.take(8), Modifier.weight(1f))
                     }
                 }
             }
@@ -469,7 +515,7 @@ fun StorageWidget(
                         Text("${telemetry.storageUsedPercent}%", fontFamily = DisplayFontFamily, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                         Text("${telemetry.storageUsedGb} / ${telemetry.storageTotalGb} GB", fontSize = 11.sp, color = palette.textSecondary)
                     }
-                    StorageSegmentedBar(palette, height = 8.dp)
+                    StorageSegmentedBar(palette, usedPercent = telemetry.storageUsedPercent, height = 8.dp)
                 }
             }
         }
@@ -488,7 +534,7 @@ fun StorageWidget(
                         }
                         Text("$freePct% Free", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accentText)
                     }
-                    StorageSegmentedBar(palette, height = 8.dp)
+                    StorageSegmentedBar(palette, usedPercent = telemetry.storageUsedPercent, height = 8.dp)
                 }
             }
         }
@@ -497,7 +543,7 @@ fun StorageWidget(
             LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("STORAGE · INTERNAL · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
+                        Text("STORAGE & RAM · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                         WidgetBadgePill("${telemetry.storageFreeGb} GB Free", accentPillBg, accentText)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
@@ -507,11 +553,11 @@ fun StorageWidget(
                         }
                         Text("$freePct% Free", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accentText)
                     }
-                    StorageSegmentedBar(palette, height = 10.dp)
+                    StorageSegmentedBar(palette, usedPercent = telemetry.storageUsedPercent, height = 10.dp)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StorageBreakdownTile(palette, AccentViolet, "Apps", "${telemetry.appsGb} GB", Modifier.weight(1f))
-                        StorageBreakdownTile(palette, AccentBlue, "Media", "${telemetry.mediaGb} GB", Modifier.weight(1f))
-                        StorageBreakdownTile(palette, Color(0xFFF59E0B), "System", "${telemetry.systemGb} GB", Modifier.weight(1f))
+                        StorageBreakdownTile(palette, AccentViolet, "Used", "${telemetry.storageUsedGb} GB", Modifier.weight(1f))
+                        StorageBreakdownTile(palette, AccentBlue, "Free", "${telemetry.storageFreeGb} GB", Modifier.weight(1f))
+                        StorageBreakdownTile(palette, Color(0xFFF59E0B), "RAM", "${"%.1f".format(telemetry.ramUsedGb)}/${"%.0f".format(telemetry.ramTotalGb)}G", Modifier.weight(1f))
                     }
                 }
             }
@@ -520,7 +566,9 @@ fun StorageWidget(
 }
 
 @Composable
-private fun StorageSegmentedBar(palette: WidgetSurfacePalette, height: Dp) {
+private fun StorageSegmentedBar(palette: WidgetSurfacePalette, usedPercent: Int, height: Dp) {
+    val usedFrac = (usedPercent / 100f).coerceIn(0.06f, 0.96f)
+    val freeFrac = (1f - usedFrac).coerceAtLeast(0.04f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -529,10 +577,9 @@ private fun StorageSegmentedBar(palette: WidgetSurfacePalette, height: Dp) {
             .background(palette.trackBackground),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Box(modifier = Modifier.weight(0.34f).fillMaxHeight().background(AccentViolet))
-        Box(modifier = Modifier.weight(0.18f).fillMaxHeight().background(AccentBlue))
-        Box(modifier = Modifier.weight(0.14f).fillMaxHeight().background(Color(0xFFF59E0B)))
-        Spacer(modifier = Modifier.weight(0.34f))
+        Box(modifier = Modifier.weight(usedFrac * 0.65f).fillMaxHeight().background(AccentViolet))
+        Box(modifier = Modifier.weight(usedFrac * 0.35f).fillMaxHeight().background(AccentBlue))
+        Spacer(modifier = Modifier.weight(freeFrac))
     }
 }
 
@@ -681,11 +728,12 @@ private fun ChecklistTileRow(
     }
 }
 
-// 13. Lumio Countdown (Photo-backed card)
+// 13. Lumio Countdown (Photo-backed card synced with next Calendar event if available)
 @Composable
 fun CountdownWidget(
     size: WidgetSize,
     cornerRadius: Dp,
+    telemetry: DeviceTelemetryState,
     onCardClick: (() -> Unit)?,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -694,6 +742,14 @@ fun CountdownWidget(
         WidgetSize.SIZE_4X2 -> Modifier.fillMaxWidth().height(150.dp)
         WidgetSize.SIZE_4X4 -> Modifier.fillMaxWidth().height(250.dp)
     }
+    val nextEvent = telemetry.upcomingEvents.firstOrNull()
+    val daysCount = if (nextEvent != null) {
+        ((nextEvent.startMillis - System.currentTimeMillis()) / (1000L * 60 * 60 * 24)).toInt().coerceAtLeast(0)
+    } else {
+        24
+    }
+    val eventTitle = nextEvent?.title ?: "Kyoto Autumn Trip"
+    val eventMeta = nextEvent?.let { "${it.startTimeLabel} · ${it.durationLabel}" } ?: "Dec 29, 2026"
 
     Box(
         modifier = heightModifier
@@ -746,7 +802,7 @@ fun CountdownWidget(
 
             val daysText = buildAnnotatedString {
                 withStyle(SpanStyle(fontFamily = DisplayFontFamily, fontSize = if (size == WidgetSize.SIZE_4X4) 38.sp else 30.sp, fontWeight = FontWeight.Bold, color = Color.White)) {
-                    append("24")
+                    append(daysCount.toString())
                 }
                 withStyle(SpanStyle(fontFamily = DisplayFontFamily, fontSize = if (size == WidgetSize.SIZE_4X4) 20.sp else 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFCD34D))) {
                     append("d")
@@ -757,16 +813,16 @@ fun CountdownWidget(
                 WidgetSize.SIZE_2X2 -> {
                     Column {
                         Text(daysText)
-                        Text("Kyoto Autumn Trip", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Dec 29, 2026", fontSize = 10.sp, color = Color.White.copy(alpha = 0.80f))
+                        Text(eventTitle, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(eventMeta, fontSize = 10.sp, color = Color.White.copy(alpha = 0.80f))
                     }
                 }
 
                 WidgetSize.SIZE_4X2 -> {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(daysText)
-                            Text("Kyoto Autumn Trip · 6 Nights", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text("$eventTitle · $eventMeta", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         CircularProgressRing(progress = 0.76f, accentColor = Color(0xFFFBBF24), trackColor = Color.White.copy(alpha = 0.22f), size = 44.dp) {
                             Text("76%", fontFamily = MonoFontFamily, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -777,10 +833,10 @@ fun CountdownWidget(
                 WidgetSize.SIZE_4X4 -> {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(daysText)
-                                Text("Kyoto Autumn Trip", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                                Text("Dec 29, 2026 · 6 Nights", fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
+                                Text(eventTitle, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(eventMeta, fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
                             }
                             CircularProgressRing(progress = 0.76f, accentColor = Color(0xFFFBBF24), trackColor = Color.White.copy(alpha = 0.22f), size = 48.dp) {
                                 Text("76%", fontFamily = MonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)

@@ -41,4 +41,13 @@ class WidgetRepository(
         preferences.setSyncMode(mode)
 
     fun readTelemetry(): DeviceTelemetryState = telemetryProvider.readSnapshot()
+
+    suspend fun syncLiveWeather(force: Boolean = false): DeviceTelemetryState =
+        telemetryProvider.syncLiveWeather(force)
+
+    fun dispatchMediaKey(keyCode: Int) = telemetryProvider.dispatchMediaKey(keyCode)
+
+    fun hasCalendarPermission(): Boolean = telemetryProvider.hasCalendarPermission()
+
+    fun hasLocationPermission(): Boolean = telemetryProvider.hasLocationPermission()
 }

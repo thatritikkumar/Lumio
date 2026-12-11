@@ -876,7 +876,7 @@ private fun HabitLine(palette: WidgetSurfacePalette, name: String, value: String
     }
 }
 
-// 05. Lumio Agenda
+// 05. Lumio Agenda (Bound to real CalendarContract device events)
 @Composable
 fun AgendaWidget(
     size: WidgetSize,
@@ -891,6 +891,13 @@ fun AgendaWidget(
     val violetText = if (palette.isDarkSurface) AccentVioletLight else AccentViolet
     val emeraldText = if (palette.isDarkSurface) Color(0xFF34D399) else Color(0xFF065F46)
 
+    val events = telemetry.upcomingEvents
+    val first = events.getOrNull(0)
+    val second = events.getOrNull(1)
+    val third = events.getOrNull(2)
+    val emptyHeadline = if (telemetry.calendarPermissionGranted) "All Clear Today" else "Connect Calendar"
+    val emptySub = if (telemetry.calendarPermissionGranted) "No upcoming events" else "Allow Calendar access"
+
     when (size) {
         WidgetSize.SIZE_2X2 -> {
             LumioWidgetCardContainer(
@@ -903,13 +910,42 @@ fun AgendaWidget(
                 Column(modifier = Modifier.fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("AGENDA", fontFamily = MonoFontFamily, fontSize = 10.sp, color = palette.textSubtle)
-                        WidgetBadgePill("Now", amberBg, amberText)
+                        WidgetBadgePill(
+                            text = when {
+                                first?.isNow == true -> "Now"
+                                first != null -> first.startTimeLabel
+                                telemetry.calendarPermissionGranted -> "Clear"
+                                else -> "Sync"
+                            },
+                            bgColor = amberBg,
+                            textColor = amberText,
+                        )
                     }
                     Column {
-                        Text("09:30", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = amberText)
-                        Text("Design Systems Sync", fontFamily = DisplayFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 2)
+                        Text(
+                            text = first?.startTimeLabel ?: telemetry.currentDayOfWeekShort,
+                            fontFamily = MonoFontFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = amberText,
+                        )
+                        Text(
+                            text = first?.title ?: emptyHeadline,
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Text("Next: 11:00 Critique", fontSize = 10.5.sp, color = palette.textSecondary)
+                    Text(
+                        text = second?.let { "Next: ${it.startTimeLabel} ${it.title}" } ?: emptySub,
+                        fontSize = 10.5.sp,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -927,8 +963,24 @@ fun AgendaWidget(
                         Text("AGENDA · 4×2", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                         WidgetBadgePill(telemetry.currentDateLabel, palette.pillBackground, palette.textSecondary)
                     }
-                    AgendaRow(palette, "09:30", amberText, "Design Systems Sync", "Now", amberBg, amberText)
-                    AgendaRow(palette, "11:00", violetText, "Product Critique", "60m", Color.Transparent, palette.textSubtle)
+                    if (first != null) {
+                        AgendaRow(
+                            palette = palette,
+                            time = first.startTimeLabel,
+                            timeColor = amberText,
+                            title = first.title,
+                            trailing = if (first.isNow) "Now" else first.durationLabel,
+                            trailingBg = if (first.isNow) amberBg else Color.Transparent,
+                            trailingColor = if (first.isNow) amberText else palette.textSubtle,
+                        )
+                    } else {
+                        AgendaRow(palette, telemetry.currentDayOfWeekShort, amberText, emptyHeadline, "Live", amberBg, amberText)
+                    }
+                    if (second != null) {
+                        AgendaRow(palette, second.startTimeLabel, violetText, second.title, second.durationLabel, Color.Transparent, palette.textSubtle)
+                    } else {
+                        AgendaRow(palette, "—", violetText, emptySub, "7d", Color.Transparent, palette.textSubtle)
+                    }
                 }
             }
         }
@@ -944,14 +996,30 @@ fun AgendaWidget(
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("AGENDA · NEXT 3", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
+                            Text("AGENDA · LIVE CALENDAR", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                             Text("Upcoming Events", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
                         }
                         WidgetBadgePill(telemetry.currentDateLabel, palette.pillBackground, palette.textSecondary)
                     }
-                    AgendaRow(palette, "09:30", amberText, "Design Systems Sync", "Now", amberBg, amberText)
-                    AgendaRow(palette, "11:00", violetText, "Product Critique", "60m", Color.Transparent, palette.textSubtle)
-                    AgendaRow(palette, "14:30", emeraldText, "Client Handoff", "45m", Color.Transparent, palette.textSubtle)
+                    if (events.isEmpty()) {
+                        AgendaRow(palette, telemetry.currentDayOfWeekShort, amberText, emptyHeadline, "Auto", amberBg, amberText)
+                        AgendaRow(palette, "—", violetText, emptySub, "Live", Color.Transparent, palette.textSubtle)
+                    } else {
+                        first?.let {
+                            AgendaRow(
+                                palette, it.startTimeLabel, amberText, it.title,
+                                if (it.isNow) "Now" else it.durationLabel,
+                                if (it.isNow) amberBg else Color.Transparent,
+                                if (it.isNow) amberText else palette.textSubtle,
+                            )
+                        }
+                        second?.let {
+                            AgendaRow(palette, it.startTimeLabel, violetText, it.title, it.durationLabel, Color.Transparent, palette.textSubtle)
+                        }
+                        third?.let {
+                            AgendaRow(palette, it.startTimeLabel, emeraldText, it.title, it.durationLabel, Color.Transparent, palette.textSubtle)
+                        }
+                    }
                 }
             }
         }
@@ -987,7 +1055,7 @@ private fun AgendaRow(
     }
 }
 
-// 06. Lumio Calendar
+// 06. Lumio Calendar (Bound to real Calendar & CalendarContract events)
 @Composable
 fun CalendarWidget(
     size: WidgetSize,
@@ -1000,6 +1068,10 @@ fun CalendarWidget(
     val violetText = if (palette.isDarkSurface) AccentVioletLight else AccentViolet
     val violetBg = AccentViolet.copy(alpha = 0.16f)
     val dayStr = telemetry.currentDayOfMonth.toString()
+    val first = telemetry.upcomingEvents.getOrNull(0)
+    val second = telemetry.upcomingEvents.getOrNull(1)
+    val emptyTitle = if (telemetry.calendarPermissionGranted) "No events today" else "Connect Calendar"
+    val emptyMeta = if (telemetry.calendarPermissionGranted) "Auto-synced" else "Allow access"
 
     when (size) {
         WidgetSize.SIZE_2X2 -> {
@@ -1018,8 +1090,23 @@ fun CalendarWidget(
                     Text(dayStr, fontFamily = DisplayFontFamily, fontSize = 44.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                     WidgetInnerBox(palette = palette, cornerRadius = 12.dp, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                            Text("Design Review", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, maxLines = 1)
-                            Text("14:30 · Studio B", fontSize = 9.5.sp, color = palette.textSecondary)
+                            Text(
+                                text = first?.title ?: emptyTitle,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = first?.let {
+                                    if (it.location.isNotBlank()) "${it.startTimeLabel} · ${it.location}" else "${it.startTimeLabel} · ${it.durationLabel}"
+                                } ?: emptyMeta,
+                                fontSize = 9.5.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -1044,8 +1131,8 @@ fun CalendarWidget(
                         Text(dayStr, fontFamily = DisplayFontFamily, fontSize = 38.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CalendarMiniRow(palette, "Design Review", "14:30")
-                        CalendarMiniRow(palette, "Kyoto Flight Check", "18:00")
+                        CalendarMiniRow(palette, first?.title ?: emptyTitle, first?.startTimeLabel ?: "Live")
+                        CalendarMiniRow(palette, second?.title ?: emptyMeta, second?.startTimeLabel ?: "—")
                     }
                 }
             }
@@ -1071,33 +1158,25 @@ fun CalendarWidget(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                         headers.forEach { Text(it, fontFamily = MonoFontFamily, fontSize = 11.sp, color = palette.textSubtle) }
                     }
-                    val rows = listOf(
-                        listOf("29", "30", "1", "2", "3", "4", "5"),
-                        listOf("6", "7", "8", "9", "10", "11", "12"),
-                        listOf("13", "14", "15", "16", "17", "18", "19"),
-                    )
-                    rows.forEachIndexed { rIdx, row ->
+                    telemetry.calendarWeekRows.forEach { row ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-                            row.forEachIndexed { cIdx, d ->
-                                val isToday = d == dayStr
-                                val isMuted = rIdx == 0 && cIdx < 2
+                            row.forEach { cell ->
                                 Box(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(if (isToday) AccentViolet else Color.Transparent),
+                                        .background(if (cell.isToday) AccentViolet else Color.Transparent),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = d,
+                                        text = cell.dayNumber,
                                         fontFamily = MonoFontFamily,
                                         fontSize = 11.sp,
-                                        fontWeight = if (isToday || d == "8" || d == "18") FontWeight.Bold else FontWeight.Medium,
+                                        fontWeight = if (cell.isToday || cell.hasEvent) FontWeight.Bold else FontWeight.Medium,
                                         color = when {
-                                            isToday -> Color.White
-                                            isMuted -> palette.textSubtle
-                                            d == "8" -> violetText
-                                            d == "18" -> if (palette.isDarkSurface) Color(0xFF34D399) else Color(0xFF065F46)
+                                            cell.isToday -> Color.White
+                                            !cell.isCurrentMonth -> palette.textSubtle
+                                            cell.hasEvent -> violetText
                                             else -> palette.textPrimary
                                         },
                                     )
@@ -1108,14 +1187,40 @@ fun CalendarWidget(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WidgetInnerBox(palette = palette, cornerRadius = 14.dp, modifier = Modifier.weight(1f)) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("TODAY", fontFamily = MonoFontFamily, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = violetText)
-                                Text("Design Review", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    text = first?.startTimeLabel?.uppercase() ?: "TODAY",
+                                    fontFamily = MonoFontFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = violetText,
+                                )
+                                Text(
+                                    text = first?.title ?: emptyTitle,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                         WidgetInnerBox(palette = palette, cornerRadius = 14.dp, modifier = Modifier.weight(1f)) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("DEC 29 · TRIP", fontFamily = MonoFontFamily, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (palette.isDarkSurface) AccentAmberLight else AccentAmberDarkText)
-                                Text("Kyoto Winter", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    text = second?.startTimeLabel?.uppercase() ?: "NEXT",
+                                    fontFamily = MonoFontFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (palette.isDarkSurface) AccentAmberLight else AccentAmberDarkText,
+                                )
+                                Text(
+                                    text = second?.title ?: emptyMeta,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
@@ -1138,7 +1243,7 @@ private fun CalendarMiniRow(palette: WidgetSurfacePalette, title: String, time: 
     }
 }
 
-// 07. Lumio Day Planner
+// 07. Lumio Day Planner (Bound to real CalendarContract blocks)
 @Composable
 fun DayPlannerWidget(
     size: WidgetSize,
@@ -1154,6 +1259,12 @@ fun DayPlannerWidget(
     val emeraldText = if (palette.isDarkSurface) Color(0xFF34D399) else Color(0xFF065F46)
     val blueText = if (palette.isDarkSurface) Color(0xFF93C5FD) else AccentBlue
 
+    val events = telemetry.upcomingEvents
+    val blockCount = events.size
+    val first = events.getOrNull(0)
+    val emptyTitle = if (telemetry.calendarPermissionGranted) "Open Schedule" else "Connect Calendar"
+    val emptySummary = if (telemetry.calendarPermissionGranted) "0 blocks upcoming" else "Allow Calendar access"
+
     when (size) {
         WidgetSize.SIZE_2X2 -> {
             LumioWidgetCardContainer(
@@ -1166,19 +1277,38 @@ fun DayPlannerWidget(
                 Column(modifier = Modifier.fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("PLANNER", fontFamily = MonoFontFamily, fontSize = 10.sp, color = palette.textSubtle)
-                        WidgetBadgePill("4", amberBg, amberText)
+                        WidgetBadgePill("$blockCount", amberBg, amberText)
                     }
                     Column {
                         Text("Today's Blocks", fontFamily = DisplayFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                         Spacer(modifier = Modifier.height(6.dp))
                         WidgetInnerBox(palette = palette, cornerRadius = 12.dp, modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(8.dp)) {
-                                Text("09:30 · NOW", fontFamily = MonoFontFamily, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = amberText)
-                                Text("Design Systems", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, maxLines = 1)
+                                Text(
+                                    text = first?.let { "${it.startTimeLabel}${if (it.isNow) " · NOW" else ""}" } ?: telemetry.currentDayOfWeekShort,
+                                    fontFamily = MonoFontFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = amberText,
+                                )
+                                Text(
+                                    text = first?.title ?: emptyTitle,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
-                    Text("4 Blocks · 3h total", fontSize = 10.5.sp, color = palette.textSecondary)
+                    Text(
+                        text = if (blockCount > 0) "$blockCount Blocks · Live" else emptySummary,
+                        fontSize = 10.5.sp,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -1194,10 +1324,22 @@ fun DayPlannerWidget(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("DAY PLANNER · 4×2", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
-                        WidgetBadgePill("4 Blocks", amberBg, amberText)
+                        WidgetBadgePill("$blockCount Blocks", amberBg, amberText)
                     }
-                    AgendaRow(palette, "09:30", amberText, "Design Systems Sync", "Now", amberBg, amberText)
-                    PlannerDotRow(palette, "10:30", violetText, "Lumio Critique", null, AccentViolet)
+                    if (first != null) {
+                        AgendaRow(
+                            palette, first.startTimeLabel, amberText, first.title,
+                            if (first.isNow) "Now" else first.durationLabel,
+                            if (first.isNow) amberBg else Color.Transparent,
+                            if (first.isNow) amberText else palette.textSubtle,
+                        )
+                        events.getOrNull(1)?.let { second ->
+                            PlannerDotRow(palette, second.startTimeLabel, violetText, second.title, null, AccentViolet)
+                        } ?: PlannerDotRow(palette, "—", violetText, "Clear after this block", null, Color(0xFF10B981))
+                    } else {
+                        AgendaRow(palette, telemetry.currentDayOfWeekShort, amberText, emptyTitle, "Live", amberBg, amberText)
+                        PlannerDotRow(palette, "—", violetText, emptySummary, null, AccentViolet)
+                    }
                 }
             }
         }
@@ -1216,12 +1358,30 @@ fun DayPlannerWidget(
                             Text("DAY PLANNER · ${telemetry.currentDateLabel.uppercase()}", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
                             Text("Today's Blocks", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
                         }
-                        WidgetBadgePill("4 Blocks", amberBg, amberText)
+                        WidgetBadgePill("$blockCount Blocks", amberBg, amberText)
                     }
-                    AgendaRow(palette, "09:30", amberText, "Design Systems Sync", "Now", amberBg, amberText)
-                    PlannerDotRow(palette, "10:30", violetText, "Lumio Critique", "Design · 60m", AccentViolet)
-                    PlannerDotRow(palette, "13:00", emeraldText, "Typography Audit", "Tokens · 45m", Color(0xFF10B981))
-                    PlannerDotRow(palette, "15:30", blueText, "Android Handoff", "Mobile · 30m", AccentBlue)
+                    if (events.isEmpty()) {
+                        AgendaRow(palette, telemetry.currentDayOfWeekShort, amberText, emptyTitle, "Auto", amberBg, amberText)
+                        PlannerDotRow(palette, "—", violetText, emptySummary, "Device Calendar auto-sync", AccentViolet)
+                    } else {
+                        val colors = listOf(violetText to AccentViolet, emeraldText to Color(0xFF10B981), blueText to AccentBlue)
+                        first?.let {
+                            AgendaRow(
+                                palette, it.startTimeLabel, amberText, it.title,
+                                if (it.isNow) "Now" else it.durationLabel,
+                                if (it.isNow) amberBg else Color.Transparent,
+                                if (it.isNow) amberText else palette.textSubtle,
+                            )
+                        }
+                        events.drop(1).take(3).forEachIndexed { idx, ev ->
+                            val (tColor, dColor) = colors[idx % colors.size]
+                            val sub = buildString {
+                                if (ev.location.isNotBlank()) append("${ev.location} · ")
+                                append(ev.durationLabel)
+                            }
+                            PlannerDotRow(palette, ev.startTimeLabel, tColor, ev.title, sub, dColor)
+                        }
+                    }
                 }
             }
         }
@@ -1246,9 +1406,9 @@ private fun PlannerDotRow(
             Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(time, fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = timeColor)
                 Column {
-                    Text(title, fontFamily = DisplayFontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                    Text(title, fontFamily = DisplayFontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (sub != null) {
-                        Text(sub, fontSize = 11.sp, color = palette.textSecondary)
+                        Text(sub, fontSize = 11.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

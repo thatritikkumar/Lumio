@@ -13,6 +13,8 @@ object LumioImageUrls {
         "https://lh3.googleusercontent.com/aida/ALJJyrAjGUOoW54EvEbqoLwAml2k3e5NEpKyZyN5WWdh9E8OU2n6Jj7QAXhWG8erRWTKiYq9EVFb2uBfrGdYotNJrbl57a0VDo6q6ELz0h-cVruFsEdDk72SDoHRTqxQkUeGxsnuIpw3VZ7LWO8BmqLMUXD9JzKdwsCFDc7VpdkYh9IlY3137KiIxsMc8Yt9u_Hq1z3PjyXbtV8TQ2IBtvx2ZN0uGfNeOhnBPBO7GwN1GP-X7ClxTyU_BMxWLPXtEvXW"
     const val DEVICE_BUDS_STUDIO =
         "https://lh3.googleusercontent.com/aida/ALJJyrA131NXiRarPQYzURg-W6T-T-uq49VfHvCZBb9HOrq1UNJQ0330EFDquGaKYN_w99M-67FcrAhnJ2UPYI2EhFZNjtO-32-RwlezzuY4xOX3U9_sxcNbOFFY85nP_X81rmmVdB044VLItjUyhmnDt5Do3d8E55wLsRygPW6TqbKEl4s1sik69sncjqHYbH-_Nk5D5cKjKmz7VJ484hCB-n4AUFjZlyQX0NPkPNPJZkLJnvjf0GZ34exjlNFFCy8"
+    const val PHOTO_JEJU_COAST =
+        "https://lh3.googleusercontent.com/aida/ALJJyrCTJD70GLdKW2--3BYCsQS3df9NAv-W_AR91nHzDW5_GwKOaulMXvgLnTb6ADQchOhSoCEn6L0NytuVb1y-mkyhuCmvT3HofkD8fCz_QelWqEns67zaHHM_bBVAn-ufKqkr-IwnL7FLEO8Y1G-d_8uy1gCXh6XLDZ9RGkt_HLYKX13PkWyGqZ5YdCvb7wa730wXwbfXWwH1NCeBJUbO3x2ppnkQMWfjjDsdaL08-sUaIJ8APf6OxKR9n8I"
 }
 
 enum class WidgetCategory(val label: String) {
@@ -67,7 +69,7 @@ enum class WidgetType(
         category = WidgetCategory.MUSIC,
         defaultAccent = WidgetAccent.EMERALD,
         thumbnailUrl = LumioImageUrls.ALBUM_VELVET_HORIZON,
-        defaultSummary = "Velvet Horizon · Tycho",
+        defaultSummary = "Device Audio · Live Controls",
     ),
     TRACK_HUB(
         numberCode = "02",
@@ -93,8 +95,8 @@ enum class WidgetType(
         shortName = "Habit",
         category = WidgetCategory.CALENDAR,
         defaultAccent = WidgetAccent.EMERALD,
-        thumbnailUrl = LumioImageUrls.WEATHER_SEOUL_SKY,
-        defaultSummary = "Deep Focus · 86%",
+        thumbnailUrl = LumioImageUrls.PHOTO_JEJU_COAST,
+        defaultSummary = "Deep Focus · Weekly Goal",
     ),
     AGENDA(
         numberCode = "05",
@@ -103,7 +105,7 @@ enum class WidgetType(
         category = WidgetCategory.CALENDAR,
         defaultAccent = WidgetAccent.AMBER,
         thumbnailUrl = LumioImageUrls.TRAVEL_KYOTO_AUTUMN,
-        defaultSummary = "09:30 Design Systems Sync",
+        defaultSummary = "Upcoming Device Calendar",
     ),
     CALENDAR(
         numberCode = "06",
@@ -112,7 +114,7 @@ enum class WidgetType(
         category = WidgetCategory.CALENDAR,
         defaultAccent = WidgetAccent.INDIGO,
         thumbnailUrl = LumioImageUrls.ALBUM_SOLSTICE_DRIFT,
-        defaultSummary = "Dec 11 · Design Review",
+        defaultSummary = "Live Date & Events",
     ),
     DAY_PLANNER(
         numberCode = "07",
@@ -121,7 +123,7 @@ enum class WidgetType(
         category = WidgetCategory.CALENDAR,
         defaultAccent = WidgetAccent.AMBER,
         thumbnailUrl = LumioImageUrls.ALBUM_VELVET_HORIZON,
-        defaultSummary = "4 Blocks · 3h total",
+        defaultSummary = "Today's Calendar Blocks",
     ),
     WEATHER_PREMIUM(
         numberCode = "08",
@@ -130,7 +132,7 @@ enum class WidgetType(
         category = WidgetCategory.WEATHER,
         defaultAccent = WidgetAccent.EMERALD,
         thumbnailUrl = LumioImageUrls.WEATHER_SEOUL_SKY,
-        defaultSummary = "Seoul · 14° Partly Cloudy",
+        defaultSummary = "Live Local Weather",
     ),
     FORECAST(
         numberCode = "09",
@@ -139,7 +141,7 @@ enum class WidgetType(
         category = WidgetCategory.WEATHER,
         defaultAccent = WidgetAccent.INDIGO,
         thumbnailUrl = LumioImageUrls.WEATHER_SEOUL_SKY,
-        defaultSummary = "San Francisco · 16° Now",
+        defaultSummary = "Live Hourly Forecast",
     ),
     BATTERY(
         numberCode = "10",
@@ -148,7 +150,7 @@ enum class WidgetType(
         category = WidgetCategory.SYSTEM,
         defaultAccent = WidgetAccent.EMERALD,
         thumbnailUrl = LumioImageUrls.DEVICE_BUDS_STUDIO,
-        defaultSummary = "Power & Audio · Fast Charge",
+        defaultSummary = "Live Battery & Power",
     ),
     STORAGE(
         numberCode = "11",
@@ -157,7 +159,7 @@ enum class WidgetType(
         category = WidgetCategory.SYSTEM,
         defaultAccent = WidgetAccent.INDIGO,
         thumbnailUrl = LumioImageUrls.ALBUM_MIDNIGHT_GLASS,
-        defaultSummary = "Internal Storage Overview",
+        defaultSummary = "Live Internal Storage & RAM",
     ),
     NOTES(
         numberCode = "12",
@@ -166,7 +168,7 @@ enum class WidgetType(
         category = WidgetCategory.PRODUCTIVITY,
         defaultAccent = WidgetAccent.AMBER,
         thumbnailUrl = LumioImageUrls.ALBUM_SOLSTICE_DRIFT,
-        defaultSummary = "Quick Checklist · Design Sprint",
+        defaultSummary = "Synced Quick Checklist",
     ),
     COUNTDOWN(
         numberCode = "13",
@@ -175,7 +177,7 @@ enum class WidgetType(
         category = WidgetCategory.PRODUCTIVITY,
         defaultAccent = WidgetAccent.AMBER,
         thumbnailUrl = LumioImageUrls.TRAVEL_KYOTO_AUTUMN,
-        defaultSummary = "Kyoto Autumn Trip · 24d",
+        defaultSummary = "Next Milestone Countdown",
     ),
     WORLD_CLOCK(
         numberCode = "14",
@@ -184,7 +186,7 @@ enum class WidgetType(
         category = WidgetCategory.PRODUCTIVITY,
         defaultAccent = WidgetAccent.INDIGO,
         thumbnailUrl = LumioImageUrls.WEATHER_SEOUL_SKY,
-        defaultSummary = "Seoul · London · NYC · Tokyo",
+        defaultSummary = "Live Global Time Zones",
     ),
 }
 
@@ -195,27 +197,96 @@ data class WorldClockCity(
     val offsetLabel: String,
     val periodLabel: String,
     val isNight: Boolean,
+    val timeZoneId: String = "UTC",
+)
+
+data class DeviceCalendarEvent(
+    val title: String,
+    val startTimeLabel: String,
+    val durationLabel: String,
+    val location: String,
+    val isNow: Boolean,
+    val dayOfMonth: Int,
+    val startMillis: Long,
+)
+
+data class HourlyWeatherPoint(
+    val timeLabel: String,
+    val tempC: Int,
+    val weatherCode: Int,
+    val condition: String,
+)
+
+data class DailyWeatherPoint(
+    val dayLabel: String,
+    val highC: Int,
+    val lowC: Int,
+    val weatherCode: Int,
 )
 
 data class DeviceTelemetryState(
+    // Battery & Power (Real BatteryManager + PowerManager)
     val batteryPercent: Int = 88,
-    val isCharging: Boolean = true,
-    val batteryStatusLabel: String = "18m to full · 45W PD",
-    val budsPercent: Int = 92,
-    val watchPercent: Int = 76,
-    val storageTotalGb: Int = 256,
-    val storageUsedGb: Int = 168,
-    val storageFreeGb: Int = 88,
-    val storageUsedPercent: Int = 66,
-    val appsGb: Int = 86,
-    val mediaGb: Int = 46,
-    val systemGb: Int = 36,
-    val currentDateLabel: String = "Fri, Dec 11",
-    val currentMonthHeader: String = "December 2026",
-    val currentMonthShort: String = "DEC 2026",
-    val currentDayOfWeekShort: String = "FRI",
-    val currentDayOfMonth: Int = 11,
+    val isCharging: Boolean = false,
+    val chargeSource: String = "Battery",
+    val batteryTempC: Float = 29.0f,
+    val isPowerSaveMode: Boolean = false,
+    val batteryStatusLabel: String = "Reading battery...",
+
+    // Storage & RAM (Real StatFs + ActivityManager)
+    val storageTotalGb: Int = 64,
+    val storageUsedGb: Int = 32,
+    val storageFreeGb: Int = 32,
+    val storageUsedPercent: Int = 50,
+    val ramTotalGb: Float = 8.0f,
+    val ramUsedGb: Float = 4.0f,
+    val ramFreeGb: Float = 4.0f,
+    val ramUsedPercent: Int = 50,
+
+    // Audio / Media (Real AudioManager)
+    val isDeviceMusicActive: Boolean = false,
+    val mediaVolumePercent: Int = 60,
+    val activeAudioOutputLabel: String = "Speaker",
+
+    // Live Date & Calendar (Real Calendar + CalendarContract)
+    val currentDateLabel: String = "",
+    val currentMonthHeader: String = "",
+    val currentMonthShort: String = "",
+    val currentDayOfWeekShort: String = "",
+    val currentDayOfMonth: Int = 1,
+    val calendarWeekRows: List<List<CalendarGridDay>> = emptyList(),
+    val calendarPermissionGranted: Boolean = false,
+    val upcomingEvents: List<DeviceCalendarEvent> = emptyList(),
+
+    // Live Weather (Real LocationManager + Open-Meteo API)
+    val locationPermissionGranted: Boolean = false,
+    val weatherLoaded: Boolean = false,
+    val weatherCity: String = "Local",
+    val weatherTempC: Int = 20,
+    val weatherCondition: String = "Syncing...",
+    val weatherCode: Int = 1,
+    val weatherHighC: Int = 23,
+    val weatherLowC: Int = 15,
+    val weatherFeelsLikeC: Int = 20,
+    val weatherHumidityPct: Int = 50,
+    val weatherUvIndex: Int = 2,
+    val hourlyForecast: List<HourlyWeatherPoint> = emptyList(),
+    val dailyForecast: List<DailyWeatherPoint> = emptyList(),
+
+    // Live World Clocks (Real TimeZone)
+    val localTimeFormatted: String = "12:00",
+    val localTimeZoneId: String = "UTC",
     val worldClocks: List<WorldClockCity> = emptyList(),
+
+    // Last Sync Info
+    val lastSyncedLabel: String = "Auto-synced",
+)
+
+data class CalendarGridDay(
+    val dayNumber: String,
+    val isCurrentMonth: Boolean,
+    val isToday: Boolean,
+    val hasEvent: Boolean,
 )
 
 data class ChecklistItemState(
@@ -225,12 +296,12 @@ data class ChecklistItemState(
 )
 
 data class MusicPlaybackState(
-    val title: String = "Velvet Horizon",
-    val artist: String = "Tycho",
-    val qualityBadge: String = "24-bit",
-    val isPlaying: Boolean = true,
+    val title: String = "Device Media",
+    val artist: String = "System Audio",
+    val qualityBadge: String = "Live Audio",
+    val isPlaying: Boolean = false,
     val isFavorite: Boolean = true,
     val progressFraction: Float = 0.60f,
-    val elapsedLabel: String = "2:41",
-    val totalLabel: String = "4:18",
+    val elapsedLabel: String = "LIVE",
+    val totalLabel: String = "VOL",
 )

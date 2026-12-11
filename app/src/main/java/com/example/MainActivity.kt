@@ -1,26 +1,38 @@
 package com.example
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -28,6 +40,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.local.SavedWidgetEntity
+import com.example.model.WidgetType
 import com.example.ui.components.LumioFloatingDock
 import com.example.ui.screens.GalleryScreen
 import com.example.ui.screens.OnboardingScreen
@@ -37,6 +51,7 @@ import com.example.ui.theme.LumioTheme
 import com.example.viewmodel.LumioTab
 import com.example.viewmodel.LumioViewModel
 import com.example.widget.LumioAppWidgetProvider
+import com.example.widget.PinWidgetResult
 
 private object LumioRoutes {
     const val ONBOARDING = "onboarding"
@@ -95,10 +110,82 @@ private fun LumioAppContent(
     viewModel: LumioViewModel,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val snackbarHostState = remember { SnackbarHostState() }
+
+    var pendingUnsupportedPinEntity by remember { mutableStateOf<SavedWidgetEntity?>(null) }
+    var pendingPinAfterPermissions by remember { mutableStateOf<SavedWidgetEntity?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val executePinToHome: (SavedWidgetEntity) -> Unit = { entity ->
+        when (LumioAppWidgetProvider.requestPinToHomeScreen(context, entity)) {
+            PinWidgetResult.PromptOpened -> {
+                viewModel.notifyMessage("Ready to add \"${entity.customTitle}\" to your Home Screen")
+            }
+
+            PinWidgetResult.UnsupportedLauncher -> {
+                pendingUnsupportedPinEntity = entity
+            }
+        }
+    }
+
+    val livePermissionsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results ->
+        viewModel.onPermissionsUpdated()
+        val calendarGranted = results[Manifest.permission.READ_CALENDAR] == true
+        val locationGranted = results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val deferredPin = pendingPinAfterPermissions
+        pendingPinAfterPermissions = null
+
+        if (deferredPin != null) {
+            executePinToHome(deferredPin)
+        } else if (calendarGranted || locationGranted) {
+            viewModel.notifyMessage("Live device auto-sync connected")
+        }
+    }
+
+    val requestLivePermissions: () -> Unit = {
+        val missing = buildList {
+            if (!uiState.telemetry.calendarPermissionGranted) add(Manifest.permission.READ_CALENDAR)
+            if (!uiState.telemetry.locationPermissionGranted) add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        if (missing.isNotEmpty()) {
+            livePermissionsLauncher.launch(missing.toTypedArray())
+        } else {
+            viewModel.onPermissionsUpdated()
+            viewModel.notifyMessage("Live device auto-sync is active")
+        }
+    }
+
+    val pinEntityWithLiveSync: (SavedWidgetEntity) -> Unit = { entity ->
+        val widgetType = entity.resolvedType()
+        val neededPermission = when (widgetType) {
+            WidgetType.AGENDA, WidgetType.CALENDAR, WidgetType.DAY_PLANNER ->
+                if (!uiState.telemetry.calendarPermissionGranted) Manifest.permission.READ_CALENDAR else null
+            WidgetType.WEATHER_PREMIUM, WidgetType.FORECAST ->
+                if (!uiState.telemetry.locationPermissionGranted) Manifest.permission.ACCESS_COARSE_LOCATION else null
+            else -> null
+        }
+        if (neededPermission != null) {
+            pendingPinAfterPermissions = entity
+            livePermissionsLauncher.launch(arrayOf(neededPermission))
+        } else {
+            executePinToHome(entity)
+        }
+    }
 
     LaunchedEffect(snackbarMessage) {
         if (snackbarMessage != null) {
@@ -156,6 +243,16 @@ private fun LumioAppContent(
                         viewModel.openWidgetInStudio(type, size)
                         navigateToTab(LumioTab.STUDIO)
                     },
+                    onPinWidget = { type, size ->
+                        viewModel.saveQuickPinWidget(
+                            widgetType = type,
+                            size = size,
+                            surfaceTheme = uiState.galleryPreset,
+                        ) { persisted ->
+                            pinEntityWithLiveSync(persisted)
+                        }
+                    },
+                    onRequestLivePermissions = requestLivePermissions,
                 )
             }
 
@@ -173,10 +270,7 @@ private fun LumioAppContent(
                     onToggleHabitDay = viewModel::toggleHabitDay,
                     onPinToHome = {
                         viewModel.saveCurrentStudioWidget { persisted ->
-                            val requested = LumioAppWidgetProvider.requestPinToHomeScreen(context, persisted)
-                            if (requested) {
-                                viewModel.notifyMessage("Saved \"${persisted.customTitle}\" & opened home pin prompt")
-                            }
+                            pinEntityWithLiveSync(persisted)
                         }
                     },
                 )
@@ -190,6 +284,9 @@ private fun LumioAppContent(
                     onEditWidget = { entity ->
                         viewModel.openSavedWidgetInStudio(entity)
                         navigateToTab(LumioTab.STUDIO)
+                    },
+                    onPinWidget = { entity ->
+                        pinEntityWithLiveSync(entity)
                     },
                     onDeleteWidget = viewModel::deleteSavedWidget,
                     onBrowseGallery = { navigateToTab(LumioTab.GALLERY) },
@@ -217,5 +314,28 @@ private fun LumioAppContent(
                 .navigationBarsPadding()
                 .padding(bottom = 84.dp, start = 16.dp, end = 16.dp),
         )
+
+        pendingUnsupportedPinEntity?.let { entity ->
+            AlertDialog(
+                onDismissRequest = { pendingUnsupportedPinEntity = null },
+                title = {
+                    Text(
+                        text = "Add \"${entity.customTitle}\" to Home Screen",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Your launcher does not support one-tap widget pinning. Long-press an empty area on your Home Screen, tap Widgets, and drag the Lumio Widget onto your screen. \"${entity.customTitle}\" is already bound and will auto-sync live device data.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { pendingUnsupportedPinEntity = null }) {
+                        Text("Got it")
+                    }
+                },
+            )
+        }
     }
 }

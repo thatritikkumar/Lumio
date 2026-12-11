@@ -1,11 +1,25 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Handler
+import android.os.Looper
+import android.provider.CalendarContract
+import android.view.KeyEvent
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.LumioDatabase
 import com.example.data.local.SavedWidgetEntity
 import com.example.data.preferences.LumioPreferences
+import com.example.data.preferences.LumioWidgetStateStore
 import com.example.data.repository.WidgetRepository
 import com.example.data.telemetry.DeviceTelemetryProvider
 import com.example.model.ChecklistItemState
@@ -17,6 +31,9 @@ import com.example.model.WidgetCategory
 import com.example.model.WidgetSize
 import com.example.model.WidgetSurfaceTheme
 import com.example.model.WidgetType
+import com.example.widget.LumioAppWidgetProvider
+import com.example.widget.LumioWidgetSyncJobService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -56,18 +73,13 @@ data class LumioUiState(
     val telemetry: DeviceTelemetryState = DeviceTelemetryState(),
     val studioDraft: StudioDraftState = StudioDraftState(),
     val musicState: MusicPlaybackState = MusicPlaybackState(),
-    val checklistItems: List<ChecklistItemState> = defaultChecklist(),
+    val checklistItems: List<ChecklistItemState> = emptyList(),
     val habitDaysCompleted: List<Boolean> = listOf(true, true, true, true, true, true, false),
 )
 
-private fun defaultChecklist(): List<ChecklistItemState> = listOf(
-    ChecklistItemState(1, "Export 2×2 icons", true),
-    ChecklistItemState(2, "Check contrast", true),
-    ChecklistItemState(3, "Matcha & oat milk", false),
-    ChecklistItemState(4, "Send spec to Dev", false),
-)
-
 class LumioViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appContext: Context = application.applicationContext
 
     private val repository: WidgetRepository = run {
         val db = LumioDatabase.getInstance(application)
@@ -79,12 +91,66 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedCategory = MutableStateFlow(WidgetCategory.ALL)
     private val _telemetry = MutableStateFlow(repository.readTelemetry())
     private val _studioDraft = MutableStateFlow(StudioDraftState())
-    private val _musicState = MutableStateFlow(MusicPlaybackState())
-    private val _checklist = MutableStateFlow(defaultChecklist())
-    private val _habitDays = MutableStateFlow(listOf(true, true, true, true, true, true, false))
+    private val _musicState = MutableStateFlow(buildMusicStateFromTelemetry(_telemetry.value, favorite = true))
+    private val _checklist = MutableStateFlow(LumioWidgetStateStore.readChecklist(appContext))
+    private val _habitDays = MutableStateFlow(LumioWidgetStateStore.readHabitDays(appContext))
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
+    private var calendarObserverRegistered = false
+    private var lastSyncedBatteryPct = -1
+    private var lastSyncedCharging: Boolean? = null
+
+    private val systemSyncReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val action = intent?.action ?: return
+            if (action == LumioAppWidgetProvider.ACTION_SHARED_STATE_CHANGED) {
+                _checklist.value = LumioWidgetStateStore.readChecklist(appContext)
+                _habitDays.value = LumioWidgetStateStore.readHabitDays(appContext)
+                return
+            }
+            val pushToHome = when (action) {
+                Intent.ACTION_POWER_CONNECTED,
+                Intent.ACTION_POWER_DISCONNECTED,
+                Intent.ACTION_TIME_TICK,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                Intent.ACTION_DATE_CHANGED,
+                AudioManager.ACTION_AUDIO_BECOMING_NOISY,
+                "android.media.VOLUME_CHANGED_ACTION",
+                -> true
+
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val snapshot = repository.readTelemetry()
+                    val changed = snapshot.batteryPercent != lastSyncedBatteryPct ||
+                        snapshot.isCharging != lastSyncedCharging
+                    lastSyncedBatteryPct = snapshot.batteryPercent
+                    lastSyncedCharging = snapshot.isCharging
+                    changed
+                }
+
+                else -> false
+            }
+            refreshDeviceTelemetry(
+                fetchWeather = action == Intent.ACTION_TIMEZONE_CHANGED,
+                pushToHomeWidgets = pushToHome,
+            )
+        }
+    }
+
+    private val calendarContentObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            super.onChange(selfChange)
+            refreshDeviceTelemetry(fetchWeather = false, pushToHomeWidgets = true)
+        }
+    }
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            super.onAvailable(network)
+            refreshDeviceTelemetry(fetchWeather = true, pushToHomeWidgets = true)
+        }
+    }
 
     val uiState: StateFlow<LumioUiState> = combine(
         repository.onboardingCompleted,
@@ -120,31 +186,122 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     init {
+        registerReactiveAutoSync()
+        LumioWidgetSyncJobService.scheduleAll(appContext)
+        refreshDeviceTelemetry(fetchWeather = true, pushToHomeWidgets = true)
+
+        // Lightweight periodic auto-sync for storage/RAM/audio while app is open
         viewModelScope.launch {
             while (true) {
-                _telemetry.value = repository.readTelemetry()
                 delay(15_000L)
+                refreshDeviceTelemetry(fetchWeather = false, pushToHomeWidgets = false)
             }
         }
+        // Periodic live weather auto-sync while app is open
         viewModelScope.launch {
             while (true) {
-                delay(1000L)
-                val current = _musicState.value
-                if (current.isPlaying) {
-                    val totalSeconds = 258 // 4:18
-                    val nextFraction = (current.progressFraction + (1f / totalSeconds)).let {
-                        if (it >= 1f) 0f else it
-                    }
-                    val elapsedSec = (nextFraction * totalSeconds).toInt()
-                    val min = elapsedSec / 60
-                    val sec = elapsedSec % 60
-                    _musicState.value = current.copy(
-                        progressFraction = nextFraction,
-                        elapsedLabel = "$min:${sec.toString().padStart(2, '0')}",
-                    )
-                }
+                delay(15 * 60 * 1000L)
+                refreshDeviceTelemetry(fetchWeather = true, pushToHomeWidgets = true)
             }
         }
+    }
+
+    private fun registerReactiveAutoSync() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+            addAction("android.media.VOLUME_CHANGED_ACTION")
+            addAction(LumioAppWidgetProvider.ACTION_SHARED_STATE_CHANGED)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                appContext,
+                systemSyncReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+        registerCalendarObserverIfPermitted()
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            cm?.registerDefaultNetworkCallback(networkCallback)
+        }
+    }
+
+    private fun registerCalendarObserverIfPermitted() {
+        if (calendarObserverRegistered || !repository.hasCalendarPermission()) return
+        runCatching {
+            appContext.contentResolver.registerContentObserver(
+                CalendarContract.Events.CONTENT_URI,
+                true,
+                calendarContentObserver,
+            )
+            calendarObserverRegistered = true
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        runCatching { appContext.unregisterReceiver(systemSyncReceiver) }
+        if (calendarObserverRegistered) {
+            runCatching { appContext.contentResolver.unregisterContentObserver(calendarContentObserver) }
+            calendarObserverRegistered = false
+        }
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            cm?.unregisterNetworkCallback(networkCallback)
+        }
+    }
+
+    fun onAppResumed() {
+        registerCalendarObserverIfPermitted()
+        _checklist.value = LumioWidgetStateStore.readChecklist(appContext)
+        _habitDays.value = LumioWidgetStateStore.readHabitDays(appContext)
+        refreshDeviceTelemetry(fetchWeather = false, pushToHomeWidgets = true)
+    }
+
+    fun onPermissionsUpdated() {
+        registerCalendarObserverIfPermitted()
+        LumioWidgetSyncJobService.scheduleAll(appContext)
+        refreshDeviceTelemetry(fetchWeather = true, pushToHomeWidgets = true)
+    }
+
+    fun refreshDeviceTelemetry(fetchWeather: Boolean = false, pushToHomeWidgets: Boolean = true) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val snapshot = if (fetchWeather) {
+                repository.syncLiveWeather(force = false)
+            } else {
+                repository.readTelemetry()
+            }
+            _telemetry.value = snapshot
+            _musicState.update { current ->
+                buildMusicStateFromTelemetry(snapshot, favorite = current.isFavorite)
+            }
+            if (pushToHomeWidgets) {
+                LumioAppWidgetProvider.syncAllWidgetsSuspend(appContext, fetchWeather = false)
+            }
+        }
+    }
+
+    private fun buildMusicStateFromTelemetry(
+        telemetry: DeviceTelemetryState,
+        favorite: Boolean,
+    ): MusicPlaybackState {
+        return MusicPlaybackState(
+            title = if (telemetry.isDeviceMusicActive) "Playing Audio" else "Velvet Horizon",
+            artist = "${telemetry.activeAudioOutputLabel} · Vol ${telemetry.mediaVolumePercent}%",
+            qualityBadge = if (telemetry.isDeviceMusicActive) "Playing" else telemetry.activeAudioOutputLabel,
+            isPlaying = telemetry.isDeviceMusicActive,
+            isFavorite = favorite,
+            progressFraction = (telemetry.mediaVolumePercent / 100f).coerceIn(0.05f, 1f),
+            elapsedLabel = if (telemetry.isDeviceMusicActive) "LIVE" else "READY",
+            totalLabel = "${telemetry.mediaVolumePercent}%",
+        )
     }
 
     fun completeOnboarding() {
@@ -174,6 +331,7 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     fun selectSyncMode(mode: SyncMode) {
         viewModelScope.launch {
             repository.setSyncMode(mode)
+            LumioAppWidgetProvider.syncAllWidgetsAsync(appContext, fetchWeather = false)
         }
     }
 
@@ -210,17 +368,6 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun updateStudioWidgetType(type: WidgetType) {
-        _studioDraft.update {
-            it.copy(
-                widgetType = type,
-                accent = type.defaultAccent,
-                customTitle = if (it.editingSavedId == null) type.shortName else it.customTitle,
-                isPinnedSuccess = false,
-            )
-        }
-    }
-
     fun updateStudioSize(size: WidgetSize) {
         _studioDraft.update { it.copy(widgetSize = size, isPinnedSuccess = false) }
     }
@@ -237,18 +384,6 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateStudioAccent(accent: WidgetAccent) {
         _studioDraft.update { it.copy(accent = accent, isPinnedSuccess = false) }
-    }
-
-    fun updateStudioCornerRadius(radiusDp: Int) {
-        _studioDraft.update { it.copy(cornerRadiusDp = radiusDp.coerceIn(12, 32), isPinnedSuccess = false) }
-    }
-
-    fun updateStudioOpacity(opacityPercent: Int) {
-        _studioDraft.update { it.copy(surfaceOpacityPercent = opacityPercent.coerceIn(50, 100), isPinnedSuccess = false) }
-    }
-
-    fun updateStudioCustomTitle(title: String) {
-        _studioDraft.update { it.copy(customTitle = title, isPinnedSuccess = false) }
     }
 
     fun saveCurrentStudioWidget(onSaved: (SavedWidgetEntity) -> Unit = {}) {
@@ -275,12 +410,31 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
             }
             val persisted = entity.copy(id = savedId)
             _studioDraft.update { it.copy(editingSavedId = savedId, isPinnedSuccess = true) }
-            _snackbarMessage.value = if (draft.editingSavedId != null) {
-                "Updated \"$cleanTitle\" in My Widgets"
-            } else {
-                "Saved \"$cleanTitle\" to My Widgets"
-            }
             onSaved(persisted)
+        }
+    }
+
+    fun saveQuickPinWidget(
+        widgetType: WidgetType,
+        size: WidgetSize = WidgetSize.SIZE_4X2,
+        surfaceTheme: WidgetSurfaceTheme = uiState.value.galleryPreset,
+        onSaved: (SavedWidgetEntity) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val entity = SavedWidgetEntity(
+                id = 0,
+                customTitle = widgetType.shortName,
+                widgetType = widgetType.name,
+                widgetSize = size.name,
+                surfaceTheme = surfaceTheme.name,
+                accentColor = widgetType.defaultAccent.name,
+                cornerRadiusDp = 24,
+                surfaceOpacityPercent = if (surfaceTheme == WidgetSurfaceTheme.GLASS) 85 else 100,
+                thumbnailUrl = widgetType.thumbnailUrl,
+                updatedAt = System.currentTimeMillis(),
+            )
+            val savedId = repository.saveWidget(entity).toInt()
+            onSaved(entity.copy(id = savedId))
         }
     }
 
@@ -291,14 +445,13 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun restoreWidget(entity: SavedWidgetEntity) {
-        viewModelScope.launch {
-            repository.saveWidget(entity.copy(id = 0, updatedAt = System.currentTimeMillis()))
-        }
-    }
-
     fun toggleMusicPlay() {
+        repository.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
         _musicState.update { it.copy(isPlaying = !it.isPlaying) }
+        viewModelScope.launch {
+            delay(350L)
+            refreshDeviceTelemetry(fetchWeather = false, pushToHomeWidgets = true)
+        }
     }
 
     fun toggleMusicFavorite() {
@@ -306,15 +459,15 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleChecklistItem(itemId: Int) {
-        _checklist.update { list ->
-            list.map { if (it.id == itemId) it.copy(isDone = !it.isDone) else it }
-        }
+        val updated = LumioWidgetStateStore.toggleChecklistItem(appContext, itemId)
+        _checklist.value = updated
+        LumioAppWidgetProvider.syncAllWidgetsAsync(appContext, fetchWeather = false)
     }
 
     fun toggleHabitDay(index: Int) {
-        _habitDays.update { days ->
-            days.mapIndexed { i, v -> if (i == index) !v else v }
-        }
+        val updated = LumioWidgetStateStore.toggleHabitDay(appContext, index)
+        _habitDays.value = updated
+        LumioAppWidgetProvider.syncAllWidgetsAsync(appContext, fetchWeather = false)
     }
 
     fun clearSnackbar() {

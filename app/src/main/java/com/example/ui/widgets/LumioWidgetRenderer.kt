@@ -113,6 +113,7 @@ fun LumioWidgetCard(
         WidgetType.WEATHER_PREMIUM -> WeatherPremiumWidget(
             size = size,
             cornerRadius = cornerRadius,
+            telemetry = telemetry,
             onCardClick = onCardClick,
         )
 
@@ -121,6 +122,7 @@ fun LumioWidgetCard(
             palette = palette,
             isGlass = isGlass,
             cornerRadius = cornerRadius,
+            telemetry = telemetry,
             onCardClick = onCardClick,
         )
 
@@ -157,6 +159,7 @@ fun LumioWidgetCard(
         WidgetType.COUNTDOWN -> CountdownWidget(
             size = size,
             cornerRadius = cornerRadius,
+            telemetry = telemetry,
             onCardClick = onCardClick,
         )
 

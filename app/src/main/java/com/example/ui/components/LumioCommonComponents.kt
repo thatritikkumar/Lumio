@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -118,6 +119,21 @@ fun LumioLogoMark(
     }
 }
 
+@androidx.annotation.DrawableRes
+fun resolveReferenceFallbackDrawable(url: String): Int = when (url) {
+    com.example.model.LumioImageUrls.WEATHER_SEOUL_SKY,
+    com.example.model.LumioImageUrls.PHOTO_JEJU_COAST,
+    -> com.example.R.drawable.img_weather_seoul_1797015225622
+
+    com.example.model.LumioImageUrls.TRAVEL_KYOTO_AUTUMN ->
+        com.example.R.drawable.img_kyoto_autumn_1797015228044
+
+    com.example.model.LumioImageUrls.DEVICE_BUDS_STUDIO ->
+        com.example.R.drawable.img_buds_studio_1797015226698
+
+    else -> com.example.R.drawable.img_album_velvet_1797015226594
+}
+
 @Composable
 fun LumioNetworkImage(
     url: String,
@@ -125,54 +141,44 @@ fun LumioNetworkImage(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(14.dp),
 ) {
+    val fallbackRes = resolveReferenceFallbackDrawable(url)
+    val needsEdgeCrop = fallbackRes == com.example.R.drawable.img_album_velvet_1797015226594
     SubcomposeAsyncImage(
         model = url,
         contentDescription = contentDescription,
         contentScale = ContentScale.Crop,
         modifier = modifier.clip(shape),
         loading = {
-            Box(
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(id = fallbackRes),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                                MaterialTheme.colorScheme.secondaryContainer,
-                            )
-                        )
+                    .then(
+                        if (needsEdgeCrop) {
+                            Modifier.graphicsLayer(scaleX = 1.12f, scaleY = 1.12f)
+                        } else {
+                            Modifier
+                        }
                     ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Widgets,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            )
         },
         error = {
-            Box(
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(id = fallbackRes),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFF2E7358),
-                                Color(0xFF0D5A41),
-                            )
-                        )
+                    .then(
+                        if (needsEdgeCrop) {
+                            Modifier.graphicsLayer(scaleX = 1.12f, scaleY = 1.12f)
+                        } else {
+                            Modifier
+                        }
                     ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Widgets,
-                    contentDescription = null,
-                    tint = Color(0xFFAFF5D3),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            )
         },
     )
 }

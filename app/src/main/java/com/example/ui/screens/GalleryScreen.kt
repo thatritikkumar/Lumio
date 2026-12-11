@@ -21,9 +21,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +65,8 @@ fun GalleryScreen(
     onToggleChecklistItem: (Int) -> Unit,
     onToggleHabitDay: (Int) -> Unit,
     onOpenWidgetInStudio: (WidgetType, WidgetSize) -> Unit,
+    onPinWidget: (WidgetType, WidgetSize) -> Unit,
+    onRequestLivePermissions: () -> Unit,
 ) {
     val isDark = LocalIsDarkTheme.current
     val isGlassPreset = uiState.galleryPreset == WidgetSurfaceTheme.GLASS
@@ -258,6 +264,81 @@ fun GalleryScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
+                if (!uiState.telemetry.calendarPermissionGranted || !uiState.telemetry.locationPermissionGranted) {
+                    item(key = "live_permissions_banner") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                    RoundedCornerShape(20.dp),
+                                )
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Sync,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Live Device Sync",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = when {
+                                            !uiState.telemetry.calendarPermissionGranted && !uiState.telemetry.locationPermissionGranted ->
+                                                "Allow Calendar & Location for live agenda and local weather"
+                                            !uiState.telemetry.calendarPermissionGranted ->
+                                                "Allow Calendar access to auto-sync your schedule"
+                                            else ->
+                                                "Allow Location access for live local weather"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .clickable(onClick = onRequestLivePermissions)
+                                    .testTag("gallery_enable_live_sync")
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Connect",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 items(visibleWidgets, key = { it.name }) { widgetType ->
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
@@ -266,6 +347,7 @@ fun GalleryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -281,12 +363,39 @@ fun GalleryScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
-                            Text(
-                                text = "2×2 · 4×2 · 4×4",
-                                fontFamily = MonoFontFamily,
-                                fontSize = 10.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "2×2 · 4×2 · 4×4",
+                                    fontFamily = MonoFontFamily,
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                        .clickable { onPinWidget(widgetType, WidgetSize.SIZE_4X2) }
+                                        .testTag("gallery_pin_${widgetType.name.lowercase()}")
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AddToHomeScreen,
+                                        contentDescription = "Add ${widgetType.fullName} to Home Screen",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Add",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                         }
 
                         // 2x2 Variant
