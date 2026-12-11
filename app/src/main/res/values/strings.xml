@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Lumio</string>
+    <string name="widget_description">Lumio customizable modular home screen widget</string>
+    <string name="tab_gallery">Gallery</string>
+    <string name="tab_studio">Studio</string>
+    <string name="tab_saved">Saved</string>
+</resources>

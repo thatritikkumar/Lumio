@@ -1,0 +1,476 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lumio — Widget Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="c3a8ed6679b5211a===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent-sage': '#2E7358',
+        'accent-blue': '#3F70C7',
+        'accent-amber': '#C0783E',
+        'light-primary': '#0D5A41',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2E7358',
+        'light-on-primary-container': '#AFF5D3',
+        'light-secondary': '#4B6457',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CAE6D6',
+        'light-on-secondary-container': '#1D352A',
+        'light-tertiary': '#7B3C3B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-background': '#F7FAF6',
+        'light-on-background': '#191C1A',
+        'light-surface': '#F7FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F0',
+        'light-surface-container': '#ECEFEA',
+        'light-surface-container-high': '#E6E9E5',
+        'light-on-surface': '#191C1A',
+        'light-on-surface-variant': '#3F4943',
+        'light-outline': '#707973',
+        'light-outline-variant': '#BFC9C2',
+        'dark-primary': '#8FD5B4',
+        'dark-on-primary': '#003826',
+        'dark-primary-container': '#2E7358',
+        'dark-on-primary-container': '#AFF5D3',
+        'dark-secondary': '#B1CDBD',
+        'dark-on-secondary': '#1D352A',
+        'dark-secondary-container': '#334C40',
+        'dark-on-secondary-container': '#CAE6D6',
+        'dark-tertiary': '#FFB3B1',
+        'dark-on-tertiary': '#551E1F',
+        'dark-background': '#101412',
+        'dark-on-background': '#E0E3DF',
+        'dark-surface': '#101412',
+        'dark-surface-container-lowest': '#0B0F0D',
+        'dark-surface-container-low': '#191C1A',
+        'dark-surface-container': '#1D201E',
+        'dark-surface-container-high': '#272B28',
+        'dark-on-surface': '#E0E3DF',
+        'dark-on-surface-variant': '#BFC9C2',
+        'dark-outline': '#89938C',
+        'dark-outline-variant': '#3F4943',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '6px',
+        'gutter-sm': '10px',
+        'gutter-md': '18px',
+        'gutter-lg': '28px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Wix Madefor Display"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 4-Theme Widget Surface Tokens */
+    :root, [data-widget-theme="light"] {
+      --w-bg: #FFFFFF;
+      --w-surface: #F4F5F7;
+      --w-border: rgba(20, 20, 28, 0.08);
+      --w-text: #141418;
+      --w-text-2: #5D5D68;
+      --w-text-3: #646470;
+      --w-pill: rgba(20, 20, 28, 0.06);
+      --w-track: rgba(20, 20, 28, 0.08);
+      --w-shadow: 0 14px 32px -10px rgba(18, 18, 28, 0.12), 0 2px 8px rgba(18, 18, 28, 0.05);
+      --w-blur: none;
+    }
+    [data-widget-theme="dark"] {
+      --w-bg: #171A18;
+      --w-surface: #202421;
+      --w-border: rgba(255, 255, 255, 0.10);
+      --w-text: #F2F5F3;
+      --w-text-2: #A6B2AB;
+      --w-text-3: #94A39B;
+      --w-pill: rgba(255, 255, 255, 0.08);
+      --w-track: rgba(255, 255, 255, 0.12);
+      --w-shadow: 0 18px 36px -10px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.25);
+      --w-blur: none;
+    }
+    [data-widget-theme="glass"] {
+      --w-bg: rgba(255, 255, 255, 0.58);
+      --w-surface: rgba(255, 255, 255, 0.45);
+      --w-border: rgba(255, 255, 255, 0.85);
+      --w-text: #11211A;
+      --w-text-2: #334C41;
+      --w-text-3: #577165;
+      --w-pill: rgba(13, 90, 65, 0.10);
+      --w-track: rgba(13, 90, 65, 0.14);
+      --w-shadow: 0 18px 36px -10px rgba(13, 90, 65, 0.18), inset 0 1.5px 0 rgba(255, 255, 255, 0.92);
+      --w-blur: blur(24px) saturate(180%);
+    }
+    html.dark [data-widget-theme="glass"] {
+      --w-bg: rgba(26, 36, 31, 0.65);
+      --w-surface: rgba(255, 255, 255, 0.08);
+      --w-border: rgba(175, 245, 211, 0.22);
+      --w-text: #EAF4EE;
+      --w-text-2: #B8CEC2;
+      --w-text-3: #87A797;
+      --w-pill: rgba(143, 213, 180, 0.14);
+      --w-track: rgba(255, 255, 255, 0.14);
+      --w-shadow: 0 18px 36px -12px rgba(0, 0, 0, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.22);
+      --w-blur: blur(24px) saturate(180%);
+    }
+    [data-widget-theme="tonal"] {
+      --w-bg: #CAE6D6;
+      --w-surface: rgba(232, 245, 237, 0.72);
+      --w-border: rgba(13, 90, 65, 0.14);
+      --w-text: #0E241B;
+      --w-text-2: #244738;
+      --w-text-3: #3E6654;
+      --w-pill: rgba(13, 90, 65, 0.12);
+      --w-track: rgba(13, 90, 65, 0.16);
+      --w-shadow: 0 14px 30px -10px rgba(13, 90, 65, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      --w-blur: none;
+    }
+
+    .lumio-preview-card {
+      background: var(--w-bg);
+      color: var(--w-text);
+      border: 1px solid var(--w-border);
+      box-shadow: var(--w-shadow);
+      backdrop-filter: var(--w-blur);
+      -webkit-backdrop-filter: var(--w-blur);
+    }
+    .lumio-preview-pill {
+      background: var(--w-pill);
+      color: var(--w-text-2);
+    }
+    .lumio-preview-track {
+      background: var(--w-track);
+    }
+    .lumio-preview-muted { color: var(--w-text-2); }
+    .lumio-preview-subtle { color: var(--w-text-3); }
+
+    .studio-dot-grid {
+      background-image: radial-gradient(rgba(13, 90, 65, 0.14) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    html.dark .studio-dot-grid {
+      background-image: radial-gradient(rgba(175, 245, 211, 0.12) 1px, transparent 1px);
+    }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body">
+  <div class="min-h-screen max-w-[390px] mx-auto flex flex-col bg-light-surface dark:bg-dark-surface pb-28">
+
+    <!-- Minimal Editorial Header (Frozen on Scroll) -->
+    <header class="sticky top-0 z-40 px-page-margin pt-6 pb-4 flex items-center justify-between bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-xl border-b border-light-outline-variant/25 dark:border-dark-outline-variant/25">
+      <a href="../lumio-home/LumioHome.html" aria-label="Back to Gallery" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/40 dark:border-dark-outline-variant/40 text-light-on-surface dark:text-dark-on-surface shadow-sm">
+        <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+      </a>
+      <div class="text-center">
+        <h1 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Widget Studio</h1>
+        <p class="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tracking-wider uppercase mt-0.5">Live Customizer</p>
+      </div>
+      <button id="studioModeBtn" type="button" aria-label="Toggle app theme" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/40 dark:border-dark-outline-variant/40 text-light-on-surface dark:text-dark-on-surface shadow-sm">
+        <span id="studioModeIcon" class="material-symbols-outlined text-[20px]">dark_mode</span>
+      </button>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-5">
+
+      <!-- Centered Widget Heading -->
+      <div class="flex items-center justify-center">
+        <div class="inline-flex items-center gap-2 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/40 dark:border-dark-outline-variant/40 px-4 py-1.5 shadow-sm">
+          <span class="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" style="font-variation-settings:&#39;FILL&#39; 1;">music_note</span>
+          <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Music Glass</h2>
+        </div>
+      </div>
+
+      <!-- Atmospheric Preview Stage -->
+      <section class="studio-dot-grid relative rounded-3xl bg-gradient-to-br from-emerald-500/10 via-light-surface-container-low to-teal-500/10 dark:from-emerald-500/10 dark:via-dark-surface-container dark:to-teal-900/20 border border-light-outline-variant/45 dark:border-dark-outline-variant/45 p-5 flex flex-col items-center justify-between min-h-[268px] overflow-hidden">
+        <div class="w-full flex items-center justify-between mb-3">
+          <span id="previewSpec" class="rounded-full bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-high/85 backdrop-blur-md border border-light-outline-variant/35 dark:border-dark-outline-variant/35 px-2.5 py-1 font-mono text-[10.5px] text-light-on-surface dark:text-dark-on-surface">4×2 · Light</span>
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-high/85 backdrop-blur-md border border-light-outline-variant/35 dark:border-dark-outline-variant/35 px-2.5 py-1 font-mono text-[10.5px] text-emerald-800 dark:text-emerald-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            Live
+          </span>
+        </div>
+
+        <div id="previewStage" data-widget-theme="light" class="w-full flex items-center justify-center my-auto">
+          <article id="previewCard" class="lumio-preview-card w-full rounded-3xl p-4 flex flex-col justify-between gap-3.5 transition-all duration-state-change ease-state-change">
+            <div class="flex items-center justify-between">
+              <span id="cardKicker" class="font-mono text-[10.5px] lumio-preview-subtle uppercase tracking-wider">GLASS AUDIO · 4×2</span>
+              <span id="cardPill" class="lumio-preview-pill rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold">Spatial Hi-Fi</span>
+            </div>
+            <div class="flex items-center gap-3.5">
+              <img id="cardArt" src="https://lh3.googleusercontent.com/aida/ALJJyrCx2d8Ge59AYe1M6MfXNPK4KYYmsdUqTcFXuPF-oPr0u5Pjl3AdH47G7jwuCc-UXEb6Ji9rlrbA3jZt5jg6f-VzgFG8yaFfsuE5vh_6df1ZvHXoIIl2gXs2y0JpSqVjhEtGEIVWKu4Kxnc6AW0gHTPgA2tfqsCRso6BNWukXgHkIiQM0v54houfEdAG42h770hSVVrCHSlNX90pMFW4oeVr1Sd2PP9V2aH_yGH6kpGX1ePKf_Ioz8TCf8mSLaRo" alt="Velvet Horizon cover" class="w-14 h-14 rounded-2xl object-cover shrink-0 shadow-sm" data-stitch-original-src="97bc599124e24140===../../images/album_velvet_horizon.jpg">
+              <div class="flex-1 min-w-0">
+                <h2 id="cardTitle" class="font-title text-title-md truncate" data-design-text-token="title-md">Velvet Horizon</h2>
+                <p id="cardSub" class="font-body text-body-sm lumio-preview-muted truncate" data-design-text-token="body-sm">Tycho · Lossless 24-bit</p>
+              </div>
+              <button type="button" aria-label="Play preview" id="cardAction" class="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <span id="cardActionIcon" class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+              </button>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span id="cardLeftMeta" class="font-mono text-[10.5px] lumio-preview-subtle tabular-nums">2:41</span>
+              <div class="flex-1 h-1.5 rounded-full lumio-preview-track overflow-hidden">
+                <div id="cardBar" class="w-3/5 h-full rounded-full bg-emerald-600"></div>
+              </div>
+              <span id="cardRightMeta" class="font-mono text-[10.5px] lumio-preview-subtle tabular-nums">4:18</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Grid Ratio Segmented Control -->
+      <section class="flex flex-col gap-2">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="font-mono text-[10.5px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Widget Size</span>
+          <span id="sizeDimLabel" class="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">358 × 168 px</span>
+        </div>
+        <div role="tablist" aria-label="Widget grid ratio" class="grid grid-cols-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container p-1 gap-1">
+          <button type="button" data-ratio="2x2" class="js-ratio-tab rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant py-2 font-body text-label-sm">2×2</button>
+          <button type="button" data-ratio="4x2" class="js-ratio-tab rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface shadow-sm py-2 font-body text-label-sm">4×2</button>
+          <button type="button" data-ratio="4x4" class="js-ratio-tab rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant py-2 font-body text-label-sm">4×4</button>
+        </div>
+      </section>
+
+      <!-- Surface Theme Swatches -->
+      <section class="flex flex-col gap-2">
+        <span class="font-mono text-[10.5px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant px-0.5">Surface Material</span>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" data-wtheme="light" class="js-wtheme-btn rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-2 border-light-primary dark:border-dark-primary p-3 flex items-center justify-between text-left shadow-sm">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-white border border-slate-200 shrink-0 shadow-inner"></span>
+              <div>
+                <p class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface">Light</p>
+                <p class="text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Crisp White</p>
+              </div>
+            </div>
+            <span class="js-check material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary" style="font-variation-settings:&#39;FILL&#39; 1;">check_circle</span>
+          </button>
+
+          <button type="button" data-wtheme="dark" class="js-wtheme-btn rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/35 dark:border-dark-outline-variant/35 p-3 flex items-center justify-between text-left">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-dark-surface-container-lowest border border-white/20 shrink-0"></span>
+              <div>
+                <p class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface">Dark</p>
+                <p class="text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Obsidian</p>
+              </div>
+            </div>
+            <span class="js-check material-symbols-outlined text-[18px] text-transparent">check_circle</span>
+          </button>
+
+          <button type="button" data-wtheme="glass" class="js-wtheme-btn rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/35 dark:border-dark-outline-variant/35 p-3 flex items-center justify-between text-left">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-gradient-to-br from-white/90 to-emerald-200/70 border border-emerald-400/40 shrink-0"></span>
+              <div>
+                <p class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface">Glass</p>
+                <p class="text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Frosted Blur</p>
+              </div>
+            </div>
+            <span class="js-check material-symbols-outlined text-[18px] text-transparent">check_circle</span>
+          </button>
+
+          <button type="button" data-wtheme="tonal" class="js-wtheme-btn rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/35 dark:border-dark-outline-variant/35 p-3 flex items-center justify-between text-left">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-light-secondary-container border border-emerald-700/20 shrink-0"></span>
+              <div>
+                <p class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface">Sage Tonal</p>
+                <p class="text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Mineral Tint</p>
+              </div>
+            </div>
+            <span class="js-check material-symbols-outlined text-[18px] text-transparent">check_circle</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Accent Color Row + Primary Action -->
+      <section class="flex items-center justify-between gap-3 pt-1">
+        <div class="flex items-center gap-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container px-3 py-2">
+          <button type="button" data-accent="emerald" aria-label="Emerald accent" class="js-accent-dot w-6 h-6 rounded-full bg-emerald-600 ring-2 ring-offset-2 ring-emerald-600 dark:ring-offset-dark-surface"></button>
+          <button type="button" data-accent="indigo" aria-label="Indigo accent" class="js-accent-dot w-6 h-6 rounded-full bg-indigo-600"></button>
+          <button type="button" data-accent="amber" aria-label="Amber accent" class="js-accent-dot w-6 h-6 rounded-full bg-amber-500"></button>
+          <button type="button" data-accent="rose" aria-label="Rose accent" class="js-accent-dot w-6 h-6 rounded-full bg-rose-600"></button>
+        </div>
+
+        <button id="pinBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary py-3 px-5 font-body text-label-lg shadow-sm">
+          <span id="pinIcon" class="material-symbols-outlined text-[19px]">add_to_home_screen</span>
+          <span id="pinLabel" data-design-text-token="label-lg">Add to Home</span>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Floating Frosted-Glass Dock Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] rounded-full bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-low/85 backdrop-blur-xl border border-light-outline-variant/45 dark:border-dark-outline-variant/45 shadow-[0_14px_34px_-10px_rgba(13,90,65,0.18),0_4px_12px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_36px_-10px_rgba(0,0,0,0.65)] p-1.5 grid grid-cols-3 gap-1 z-30">
+      <a href="../lumio-home/LumioHome.html" class="flex items-center justify-center gap-1.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container/70 dark:hover:bg-dark-surface-container/60 py-2.5 px-3 transition-all duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[19px]">grid_view</span>
+        <span class="font-body text-label-sm tracking-tight" data-design-text-token="label-sm">Gallery</span>
+      </a>
+      <a href="../lumio-studio/LumioWidgetStudio.html" aria-current="page" class="flex items-center justify-center gap-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary py-2.5 px-3 shadow-sm transition-all duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[19px]" style="font-variation-settings: &#39;FILL&#39; 1;">palette</span>
+        <span class="font-body text-label-sm tracking-tight" data-design-text-token="label-sm">Studio</span>
+      </a>
+      <a href="../lumio-saved/LumioMyWidgets.html" class="flex items-center justify-center gap-1.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container/70 dark:hover:bg-dark-surface-container/60 py-2.5 px-3 transition-all duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[19px]">add_to_home_screen</span>
+        <span class="font-body text-label-sm tracking-tight" data-design-text-token="label-sm">Saved</span>
+      </a>
+    </nav>
+  </div>
+
+  <script data-stitch-original-script="97bc599124e24140===../../images/album_velvet_horizon.jpg|||9e9f45a8a5e8cc2c===../../images/device_buds_studio.jpg|||ddfaf187cf4f2249===../../images/photo_jeju_coast.jpg|||7918574e1694ac69===../../images/weather_seoul_sky.jpg">
+    const previewStage = document.getElementById('previewStage');
+    const previewCard = document.getElementById('previewCard');
+    const previewSpec = document.getElementById('previewSpec');
+    const sizeDimLabel = document.getElementById('sizeDimLabel');
+    const studioModeIcon = document.getElementById('studioModeIcon');
+
+    const cardKicker = document.getElementById('cardKicker');
+    const cardPill = document.getElementById('cardPill');
+    const cardArt = document.getElementById('cardArt');
+    const cardTitle = document.getElementById('cardTitle');
+    const cardSub = document.getElementById('cardSub');
+    const cardAction = document.getElementById('cardAction');
+    const cardActionIcon = document.getElementById('cardActionIcon');
+    const cardLeftMeta = document.getElementById('cardLeftMeta');
+    const cardRightMeta = document.getElementById('cardRightMeta');
+    const cardBar = document.getElementById('cardBar');
+
+    let currentRatio = '4×2';
+    let currentTheme = 'Light';
+    let currentWidget = 'music';
+
+    const widgets = {
+      music: { kicker: 'GLASS AUDIO', pill: 'Spatial Hi-Fi', art: 'https://lh3.googleusercontent.com/aida/ALJJyrCx2d8Ge59AYe1M6MfXNPK4KYYmsdUqTcFXuPF-oPr0u5Pjl3AdH47G7jwuCc-UXEb6Ji9rlrbA3jZt5jg6f-VzgFG8yaFfsuE5vh_6df1ZvHXoIIl2gXs2y0JpSqVjhEtGEIVWKu4Kxnc6AW0gHTPgA2tfqsCRso6BNWukXgHkIiQM0v54houfEdAG42h770hSVVrCHSlNX90pMFW4oeVr1Sd2PP9V2aH_yGH6kpGX1ePKf_Ioz8TCf8mSLaRo', title: 'Velvet Horizon', sub: 'Tycho · Lossless 24-bit', icon: 'play_arrow', left: '2:41', right: '4:18', width: '60%' },
+      battery: { kicker: 'POWER · DEVICES', pill: 'Fast Charging', art: 'https://lh3.googleusercontent.com/aida/ALJJyrA131NXiRarPQYzURg-W6T-T-uq49VfHvCZBb9HOrq1UNJQ0330EFDquGaKYN_w99M-67FcrAhnJ2UPYI2EhFZNjtO-32-RwlezzuY4xOX3U9_sxcNbOFFY85nP_X81rmmVdB044VLItjUyhmnDt5Do3d8E55wLsRygPW6TqbKEl4s1sik69sncjqHYbH-_Nk5D5cKjKmz7VJ484hCB-n4AUFjZlyQX0NPkPNPJZkLJnvjf0GZ34exjlNFFCy8', title: '88% Charged', sub: '18m to full · 45W PD', icon: 'bolt', left: 'Phone 88%', right: 'Buds 92%', width: '88%' },
+      habit: { kicker: 'DAILY HABIT', pill: '12d Streak', art: 'https://lh3.googleusercontent.com/aida/ALJJyrCTJD70GLdKW2--3BYCsQS3df9NAv-W_AR91nHzDW5_GwKOaulMXvgLnTb6ADQchOhSoCEn6L0NytuVb1y-mkyhuCmvT3HofkD8fCz_QelWqEns67zaHHM_bBVAn-ufKqkr-IwnL7FLEO8Y1G-d_8uy1gCXh6XLDZ9RGkt_HLYKX13PkWyGqZ5YdCvb7wa730wXwbfXWwH1NCeBJUbO3x2ppnkQMWfjjDsdaL08-sUaIJ8APf6OxKR9n8I', title: 'Deep Focus', sub: '6 / 7 days completed', icon: 'verified', left: '86% Goal', right: '18 / 21', width: '86%' },
+      clock: { kicker: 'WORLD CLOCK', pill: '4 Cities', art: 'https://lh3.googleusercontent.com/aida/ALJJyrBC6Aab-C0vGt3lvekzE9_6a7MTDqzsyikQR5x3lrztuaDF7AFR7jPAH6M4wjzd3MZGIdCRkZg9SkFYV2--roeGWzAf6SRmdISPPHESSlu5PXNN2PkewG-752lzv9lbeCJq8OiVdzPRymkORmfNk2AS0UfV-GwAbbn0jN3BFVZsGtpd8Wm17EWE0zhFaIBKegXFLgdPm234A6ycVTQGQHjGErAJjIqoVSsaVQvIM_NHbUl2BNSAPwF2E-f2', title: 'Seoul · 22:09', sub: 'London 13:09 · NYC 08:09', icon: 'schedule', left: '+9h KST', right: 'Dec 11', width: '75%' }
+    };
+
+    const accentMap = {
+      emerald: { bg: 'bg-emerald-600', ring: 'ring-emerald-600' },
+      indigo: { bg: 'bg-indigo-600', ring: 'ring-indigo-600' },
+      amber: { bg: 'bg-amber-500', ring: 'ring-amber-500' },
+      rose: { bg: 'bg-rose-600', ring: 'ring-rose-600' }
+    };
+    let currentAccent = 'emerald';
+
+    document.getElementById('studioModeBtn').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      studioModeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+
+    document.querySelectorAll('.js-widget-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.js-widget-pill').forEach((p) => {
+          p.className = 'js-widget-pill inline-flex items-center gap-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface px-3.5 py-1.5 font-body text-label-sm shrink-0';
+        });
+        pill.className = 'js-widget-pill inline-flex items-center gap-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary px-3.5 py-1.5 font-body text-label-sm shrink-0';
+        currentWidget = pill.dataset.widget;
+        const w = widgets[currentWidget];
+        cardKicker.textContent = `${w.kicker} · ${currentRatio}`;
+        cardPill.textContent = w.pill;
+        cardArt.src = w.art;
+        cardTitle.textContent = w.title;
+        cardSub.textContent = w.sub;
+        cardActionIcon.textContent = w.icon;
+        cardLeftMeta.textContent = w.left;
+        cardRightMeta.textContent = w.right;
+        cardBar.style.width = w.width;
+      });
+    });
+
+    document.querySelectorAll('.js-ratio-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.js-ratio-tab').forEach((t) => {
+          t.className = 'js-ratio-tab rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant py-2 font-body text-label-sm';
+        });
+        tab.className = 'js-ratio-tab rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface shadow-sm py-2 font-body text-label-sm';
+        currentRatio = tab.textContent.trim();
+        previewCard.style.maxWidth = tab.dataset.ratio === '2x2' ? '184px' : '100%';
+        previewCard.style.minHeight = tab.dataset.ratio === '4x4' ? '216px' : (tab.dataset.ratio === '2x2' ? '184px' : 'auto');
+        sizeDimLabel.textContent = tab.dataset.ratio === '2x2' ? '168 × 168 px' : (tab.dataset.ratio === '4x4' ? '358 × 358 px' : '358 × 168 px');
+        previewSpec.textContent = `${currentRatio} · ${currentTheme}`;
+        cardKicker.textContent = `${widgets[currentWidget].kicker} · ${currentRatio}`;
+      });
+    });
+
+    document.querySelectorAll('.js-wtheme-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.js-wtheme-btn').forEach((b) => {
+          b.className = 'js-wtheme-btn rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/35 dark:border-dark-outline-variant/35 p-3 flex items-center justify-between text-left';
+          b.querySelector('.js-check').className = 'js-check material-symbols-outlined text-[18px] text-transparent';
+        });
+        btn.className = 'js-wtheme-btn rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-2 border-light-primary dark:border-dark-primary p-3 flex items-center justify-between text-left shadow-sm';
+        btn.querySelector('.js-check').className = 'js-check material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary';
+
+        const w = btn.dataset.wtheme;
+        previewStage.setAttribute('data-widget-theme', w);
+        currentTheme = w === 'dark' ? 'Dark' : w === 'glass' ? 'Glass' : w === 'tonal' ? 'Sage Tonal' : 'Light';
+        previewSpec.textContent = `${currentRatio} · ${currentTheme}`;
+      });
+    });
+
+    document.querySelectorAll('.js-accent-dot').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        document.querySelectorAll('.js-accent-dot').forEach((d) => {
+          d.className = `js-accent-dot w-6 h-6 rounded-full ${accentMap[d.dataset.accent].bg}`;
+        });
+        currentAccent = dot.dataset.accent;
+        dot.className = `js-accent-dot w-6 h-6 rounded-full ${accentMap[currentAccent].bg} ring-2 ring-offset-2 ${accentMap[currentAccent].ring} dark:ring-offset-dark-surface`;
+        cardAction.className = `w-10 h-10 rounded-full ${accentMap[currentAccent].bg} text-white flex items-center justify-center shrink-0 shadow-sm`;
+        cardBar.className = `h-full rounded-full ${accentMap[currentAccent].bg}`;
+      });
+    });
+
+    document.getElementById('pinBtn').addEventListener('click', () => {
+      document.getElementById('pinIcon').textContent = 'check';
+      document.getElementById('pinLabel').textContent = 'Added to Home';
+    });
+  </script>
+
+
+</body></html>

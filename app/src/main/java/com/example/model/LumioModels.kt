@@ -1,0 +1,236 @@
+package com.example.model
+
+object LumioImageUrls {
+    const val ALBUM_VELVET_HORIZON =
+        "https://lh3.googleusercontent.com/aida/ALJJyrCx2d8Ge59AYe1M6MfXNPK4KYYmsdUqTcFXuPF-oPr0u5Pjl3AdH47G7jwuCc-UXEb6Ji9rlrbA3jZt5jg6f-VzgFG8yaFfsuE5vh_6df1ZvHXoIIl2gXs2y0JpSqVjhEtGEIVWKu4Kxnc6AW0gHTPgA2tfqsCRso6BNWukXgHkIiQM0v54houfEdAG42h770hSVVrCHSlNX90pMFW4oeVr1Sd2PP9V2aH_yGH6kpGX1ePKf_Ioz8TCf8mSLaRo"
+    const val ALBUM_MIDNIGHT_GLASS =
+        "https://lh3.googleusercontent.com/aida/ALJJyrBr753FHhroCExu2Dw3Xgf3mpjQAEbcoUXkWMzmmpVC3RWlobyGKt7URmN14OLL_N9_WQHa-MEY4ksdIHqWHH9EF2H6GG6hmJVuveeADshICxVwrIoKsQqVFufCzS7uVVFKE-_b-I4mDn_k34YCKJ2wnb8IZsKJT3uPplrH8Ts3_-SnBIFNRAFgdNxPJwGJ5AzIOC3yugzIEJ3N1QEJUxvJQzhOSAvbLO-jISk9mIu5-T3f8Ki0kQHvpgeSPkQ7IA"
+    const val ALBUM_SOLSTICE_DRIFT =
+        "https://lh3.googleusercontent.com/aida/ALJJyrBiTLUEeQXpE63eE3hZzhKt3oG8m3JBvHukx3oX6v32Y1fzgYh24_5WKoCq48r5hGse9DtAm8Q_uDqq5CygLbrtlVeQb5qjfSSvpgIvsMwAYiewYs1IwPjkxPOSOR55bcyKOco2eZffIsYNshkxzjPMLooflimRhEQy4VKdqlr5ZIuCkm2EltxVUhlzJuyxnLUUFWCOO6U4vqpuUQ32DsUu8V3XSHrv6j3OWoiSP1kt-E-EnlVBaO1Ph1tyzlTf"
+    const val WEATHER_SEOUL_SKY =
+        "https://lh3.googleusercontent.com/aida/ALJJyrBC6Aab-C0vGt3lvekzE9_6a7MTDqzsyikQR5x3lrztuaDF7AFR7jPAH6M4wjzd3MZGIdCRkZg9SkFYV2--roeGWzAf6SRmdISPPHESSlu5PXNN2PkewG-752lzv9lbeCJq8OiVdzPRymkORmfNk2AS0UfV-GwAbbn0jN3BFVZsGtpd8Wm17EWE0zhFaIBKegXFLgdPm234A6ycVTQGQHjGErAJjIqoVSsaVQvIM_NHbUl2BNSAPwF2E-f2"
+    const val TRAVEL_KYOTO_AUTUMN =
+        "https://lh3.googleusercontent.com/aida/ALJJyrAjGUOoW54EvEbqoLwAml2k3e5NEpKyZyN5WWdh9E8OU2n6Jj7QAXhWG8erRWTKiYq9EVFb2uBfrGdYotNJrbl57a0VDo6q6ELz0h-cVruFsEdDk72SDoHRTqxQkUeGxsnuIpw3VZ7LWO8BmqLMUXD9JzKdwsCFDc7VpdkYh9IlY3137KiIxsMc8Yt9u_Hq1z3PjyXbtV8TQ2IBtvx2ZN0uGfNeOhnBPBO7GwN1GP-X7ClxTyU_BMxWLPXtEvXW"
+    const val DEVICE_BUDS_STUDIO =
+        "https://lh3.googleusercontent.com/aida/ALJJyrA131NXiRarPQYzURg-W6T-T-uq49VfHvCZBb9HOrq1UNJQ0330EFDquGaKYN_w99M-67FcrAhnJ2UPYI2EhFZNjtO-32-RwlezzuY4xOX3U9_sxcNbOFFY85nP_X81rmmVdB044VLItjUyhmnDt5Do3d8E55wLsRygPW6TqbKEl4s1sik69sncjqHYbH-_Nk5D5cKjKmz7VJ484hCB-n4AUFjZlyQX0NPkPNPJZkLJnvjf0GZ34exjlNFFCy8"
+}
+
+enum class WidgetCategory(val label: String) {
+    ALL("All (42)"),
+    MUSIC("Music"),
+    TRACKING("Tracking"),
+    CALENDAR("Calendar"),
+    WEATHER("Weather"),
+    SYSTEM("System"),
+    PRODUCTIVITY("Productivity"),
+}
+
+enum class WidgetSize(val displayLabel: String, val dimensionsLabel: String) {
+    SIZE_2X2("2×2", "168 × 168 px"),
+    SIZE_4X2("4×2", "358 × 168 px"),
+    SIZE_4X4("4×4", "358 × 358 px"),
+}
+
+enum class WidgetSurfaceTheme(val displayName: String, val subtitle: String) {
+    LIGHT("Light", "Crisp White"),
+    DARK("Dark", "Obsidian"),
+    GLASS("Glass", "Frosted Blur"),
+    TONAL("Sage Tonal", "Mineral Tint"),
+}
+
+enum class WidgetAccent(val label: String) {
+    EMERALD("Emerald"),
+    INDIGO("Indigo"),
+    AMBER("Amber"),
+    ROSE("Rose"),
+}
+
+enum class SyncMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark"),
+}
+
+enum class WidgetType(
+    val numberCode: String,
+    val fullName: String,
+    val shortName: String,
+    val category: WidgetCategory,
+    val defaultAccent: WidgetAccent,
+    val thumbnailUrl: String,
+    val defaultSummary: String,
+) {
+    MUSIC_GLASS(
+        numberCode = "01",
+        fullName = "Lumio Music Glass",
+        shortName = "Music Glass",
+        category = WidgetCategory.MUSIC,
+        defaultAccent = WidgetAccent.EMERALD,
+        thumbnailUrl = LumioImageUrls.ALBUM_VELVET_HORIZON,
+        defaultSummary = "Velvet Horizon · Tycho",
+    ),
+    TRACK_HUB(
+        numberCode = "02",
+        fullName = "Lumio Track Hub",
+        shortName = "Track Hub",
+        category = WidgetCategory.TRACKING,
+        defaultAccent = WidgetAccent.EMERALD,
+        thumbnailUrl = LumioImageUrls.DEVICE_BUDS_STUDIO,
+        defaultSummary = "3 Active · 4 Parcels",
+    ),
+    DELIVERY(
+        numberCode = "03",
+        fullName = "Lumio Delivery",
+        shortName = "Delivery",
+        category = WidgetCategory.TRACKING,
+        defaultAccent = WidgetAccent.EMERALD,
+        thumbnailUrl = LumioImageUrls.DEVICE_BUDS_STUDIO,
+        defaultSummary = "Aether Monitor · Today",
+    ),
+    HABIT(
+        numberCode = "04",
+        fullName = "Lumio Habit",
+        shortName = "Habit",
+        category = WidgetCategory.CALENDAR,
+        defaultAccent = WidgetAccent.EMERALD,
+        thumbnailUrl = LumioImageUrls.WEATHER_SEOUL_SKY,
+        defaultSummary = "Deep Focus · 86%",
+    ),
+    AGENDA(
+        numberCode = "05",
+        fullName = "Lumio Agenda",
+        shortName = "Agenda",
+        category = WidgetCategory.CALENDAR,
+        defaultAccent = WidgetAccent.AMBER,
+        thumbnailUrl = LumioImageUrls.TRAVEL_KYOTO_AUTUMN,
+        defaultSummary = "09:30 Design Systems Sync",
+    ),
+    CALENDAR(
+        numberCode = "06",
+        fullName = "Lumio Calendar",
+        shortName = "Calendar",
+        category = WidgetCategory.CALENDAR,
+        defaultAccent = WidgetAccent.INDIGO,
+        thumbnailUrl = LumioImageUrls.ALBUM_SOLSTICE_DRIFT,
+        defaultSummary = "Dec 11 · Design Review",
+    ),
+    DAY_PLANNER(
+        numberCode = "07",
+        fullName = "Lumio Day Planner",
+        shortName = "Day Planner",
+        category = WidgetCategory.CALENDAR,
+        defaultAccent = WidgetAccent.AMBER,
+        thumbnailUrl = LumioImageUrls.ALBUM_VELVET_HORIZON,
+        defaultSummary = "4 Blocks · 3h total",
+    ),
+    WEATHER_PREMIUM(
+        numberCode = "08",
+        fullName = "Lumio Weather Premium",
+        shortName = "Weather Premium",
+        category = WidgetCategory.WEATHER,
+        defaultAccent = WidgetAccent.EMERALD,
+        thumbnailUrl = LumioImageUrls.WEATHER_SEOUL_SKY,
+        defaultSummary = "Seoul · 14° Partly Cloudy",
+    ),
+    FORECAST(
+        numberCode = "09",
+        fullName = "Lumio Forecast",
+        shortName = "Forecast",
+        category = WidgetCategory.WEATHER,
+        defaultAccent = WidgetAccent.INDIGO,
+        thumbnailUrl = LumioImageUrls.WEATHER_SEOUL_SKY,
+        defaultSummary = "San Francisco · 16° Now",
+    ),
+    BATTERY(
+        numberCode = "10",
+        fullName = "Lumio Battery",
+        shortName = "Battery",
+        category = WidgetCategory.SYSTEM,
+        defaultAccent = WidgetAccent.EMERALD,
+        thumbnailUrl = LumioImageUrls.DEVICE_BUDS_STUDIO,
+        defaultSummary = "Power & Audio · Fast Charge",
+    ),
+    STORAGE(
+        numberCode = "11",
+        fullName = "Lumio Storage",
+        shortName = "Storage",
+        category = WidgetCategory.SYSTEM,
+        defaultAccent = WidgetAccent.INDIGO,
+        thumbnailUrl = LumioImageUrls.ALBUM_MIDNIGHT_GLASS,
+        defaultSummary = "Internal Storage Overview",
+    ),
+    NOTES(
+        numberCode = "12",
+        fullName = "Lumio Notes",
+        shortName = "Notes",
+        category = WidgetCategory.PRODUCTIVITY,
+        defaultAccent = WidgetAccent.AMBER,
+        thumbnailUrl = LumioImageUrls.ALBUM_SOLSTICE_DRIFT,
+        defaultSummary = "Quick Checklist · Design Sprint",
+    ),
+    COUNTDOWN(
+        numberCode = "13",
+        fullName = "Lumio Countdown",
+        shortName = "Countdown",
+        category = WidgetCategory.PRODUCTIVITY,
+        defaultAccent = WidgetAccent.AMBER,
+        thumbnailUrl = LumioImageUrls.TRAVEL_KYOTO_AUTUMN,
+        defaultSummary = "Kyoto Autumn Trip · 24d",
+    ),
+    WORLD_CLOCK(
+        numberCode = "14",
+        fullName = "Lumio World Clock",
+        shortName = "World Clock",
+        category = WidgetCategory.PRODUCTIVITY,
+        defaultAccent = WidgetAccent.INDIGO,
+        thumbnailUrl = LumioImageUrls.WEATHER_SEOUL_SKY,
+        defaultSummary = "Seoul · London · NYC · Tokyo",
+    ),
+}
+
+data class WorldClockCity(
+    val code: String,
+    val name: String,
+    val time: String,
+    val offsetLabel: String,
+    val periodLabel: String,
+    val isNight: Boolean,
+)
+
+data class DeviceTelemetryState(
+    val batteryPercent: Int = 88,
+    val isCharging: Boolean = true,
+    val batteryStatusLabel: String = "18m to full · 45W PD",
+    val budsPercent: Int = 92,
+    val watchPercent: Int = 76,
+    val storageTotalGb: Int = 256,
+    val storageUsedGb: Int = 168,
+    val storageFreeGb: Int = 88,
+    val storageUsedPercent: Int = 66,
+    val appsGb: Int = 86,
+    val mediaGb: Int = 46,
+    val systemGb: Int = 36,
+    val currentDateLabel: String = "Fri, Dec 11",
+    val currentMonthHeader: String = "December 2026",
+    val currentMonthShort: String = "DEC 2026",
+    val currentDayOfWeekShort: String = "FRI",
+    val currentDayOfMonth: Int = 11,
+    val worldClocks: List<WorldClockCity> = emptyList(),
+)
+
+data class ChecklistItemState(
+    val id: Int,
+    val text: String,
+    val isDone: Boolean,
+)
+
+data class MusicPlaybackState(
+    val title: String = "Velvet Horizon",
+    val artist: String = "Tycho",
+    val qualityBadge: String = "24-bit",
+    val isPlaying: Boolean = true,
+    val isFavorite: Boolean = true,
+    val progressFraction: Float = 0.60f,
+    val elapsedLabel: String = "2:41",
+    val totalLabel: String = "4:18",
+)

@@ -1,0 +1,235 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lumio — Onboarding 2 (Themes)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="c3a8ed6679b5211a===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent-sage': '#2E7358',
+        'accent-blue': '#3F70C7',
+        'accent-amber': '#C0783E',
+        'light-primary': '#0D5A41',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2E7358',
+        'light-on-primary-container': '#AFF5D3',
+        'light-secondary': '#4B6457',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CAE6D6',
+        'light-on-secondary-container': '#1D352A',
+        'light-tertiary': '#7B3C3B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-background': '#F7FAF6',
+        'light-on-background': '#191C1A',
+        'light-surface': '#F7FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F0',
+        'light-surface-container': '#ECEFEA',
+        'light-surface-container-high': '#E6E9E5',
+        'light-on-surface': '#191C1A',
+        'light-on-surface-variant': '#3F4943',
+        'light-outline': '#707973',
+        'light-outline-variant': '#BFC9C2',
+        'dark-primary': '#8FD5B4',
+        'dark-on-primary': '#003826',
+        'dark-primary-container': '#2E7358',
+        'dark-on-primary-container': '#AFF5D3',
+        'dark-secondary': '#B1CDBD',
+        'dark-on-secondary': '#1D352A',
+        'dark-secondary-container': '#334C40',
+        'dark-on-secondary-container': '#CAE6D6',
+        'dark-tertiary': '#FFB3B1',
+        'dark-on-tertiary': '#551E1F',
+        'dark-background': '#101412',
+        'dark-on-background': '#E0E3DF',
+        'dark-surface': '#101412',
+        'dark-surface-container-lowest': '#0B0F0D',
+        'dark-surface-container-low': '#191C1A',
+        'dark-surface-container': '#1D201E',
+        'dark-surface-container-high': '#272B28',
+        'dark-on-surface': '#E0E3DF',
+        'dark-on-surface-variant': '#BFC9C2',
+        'dark-outline': '#89938C',
+        'dark-outline-variant': '#3F4943',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '6px',
+        'gutter-sm': '10px',
+        'gutter-md': '18px',
+        'gutter-lg': '28px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Wix Madefor Display"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body">
+  <div class="min-h-screen max-w-[390px] mx-auto flex flex-col justify-between bg-light-surface px-page-margin pt-6 pb-8 gap-gutter-md">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-gutter-sm">
+        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0ibm9uZSI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InNhZ2VCZyIgeDE9IjY0IiB5MT0iMzIiIHgyPSI0NDgiIHkyPSI0ODAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iIzJFNzM1OCIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMEQ1QTQxIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iaW5uZXJHbG93IiB4MT0iMjU2IiB5MT0iMCIgeDI9IjI1NiIgeTI9IjUxMiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjRkZGRkZGIiBzdG9wLW9wYWNpdHk9IjAuMTYiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI0ZGRkZGRiIgc3RvcC1vcGFjaXR5PSIwIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CgogIDwhLS0gT25lIFVJIDkuMSArIE1hdGVyaWFsIDMgU3F1aXJjbGUgQmFzZSAtLT4KICA8cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSI0ODAiIGhlaWdodD0iNDgwIiByeD0iMTE2IiBmaWxsPSJ1cmwoI3NhZ2VCZykiIC8+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iNDgwIiBoZWlnaHQ9IjQ4MCIgcng9IjExNiIgZmlsbD0idXJsKCNpbm5lckdsb3cpIiAvPgogIDxyZWN0IHg9IjE3LjUiIHk9IjE3LjUiIHdpZHRoPSI0NzciIGhlaWdodD0iNDc3IiByeD0iMTE0LjUiIHN0cm9rZT0iI0FGRjVEMyIgc3Ryb2tlLW9wYWNpdHk9IjAuMjIiIHN0cm9rZS13aWR0aD0iMyIgLz4KCiAgPCEtLSBMdW1pbyBNb2R1bGFyIFdpZGdldCBNYXJrIC0tPgogIDxyZWN0IHg9IjEyOCIgeT0iMTI4IiB3aWR0aD0iMTE0IiBoZWlnaHQ9IjExNCIgcng9IjMwIiBmaWxsPSIjQUZGNUQzIiAvPgogIDxjaXJjbGUgY3g9IjMyNyIgY3k9IjE4NSIgcj0iNTciIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC45NiIgLz4KICA8cmVjdCB4PSIxMjgiIHk9IjI3MCIgd2lkdGg9IjExNCIgaGVpZ2h0PSIxMTQiIHJ4PSIzMCIgZmlsbD0iI0FGRjVEMyIgZmlsbC1vcGFjaXR5PSIwLjcyIiAvPgogIDxyZWN0IHg9IjI3MCIgeT0iMjcwIiB3aWR0aD0iMTE0IiBoZWlnaHQ9IjExNCIgcng9IjMwIiBmaWxsPSIjQUZGNUQzIiAvPgo8L3N2Zz4K" alt="Lumio logo" class="w-8 h-8 rounded-md shrink-0" data-stitch-original-src="f17e99785bbc04d5===../../images/lumio_app_logo.svg">
+        <span class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Lumio</span>
+      </div>
+      <a href="../lumio-home/LumioHome.html" class="inline-flex items-center rounded-full px-3 py-1.5 font-body text-label-lg text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container">
+        <span data-design-text-token="label-lg">Skip</span>
+      </a>
+    </header>
+
+    <!-- Hero 4-Theme Showcase Stage -->
+    <main class="flex flex-col gap-gutter-lg flex-1 justify-center">
+      <section aria-label="Four signature widget themes" class="rounded-xl bg-light-surface-container-low border border-light-outline-variant/40 p-4 flex flex-col gap-3">
+        <!-- Stage Caption Header -->
+        <div class="flex items-center justify-between px-1">
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">4 Signature Finishes</span>
+          <span class="rounded-full bg-light-secondary-container text-light-on-secondary-container px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">1-Tap Switch</span>
+        </div>
+
+        <!-- 2x2 Theme Grid -->
+        <div class="grid grid-cols-2 gap-3 items-stretch">
+          <!-- Light Theme Card -->
+          <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant/40 p-3.5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span class="rounded-full bg-light-surface-container text-light-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">Light</span>
+              <span class="material-symbols-outlined text-[18px] text-light-primary">light_mode</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Daily Focus</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">45 min · Deep Work</p>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+              <div class="w-3/4 h-full rounded-full bg-light-primary"></div>
+            </div>
+          </article>
+
+          <!-- Dark Theme Card -->
+          <article class="rounded-lg bg-dark-surface-container border border-dark-outline-variant/50 p-3.5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span class="rounded-full bg-dark-surface-container-high text-dark-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">Dark</span>
+              <span class="material-symbols-outlined text-[18px] text-dark-primary">dark_mode</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <p class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Midnight Glass</p>
+              <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">Playing · 2:41</p>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-dark-surface-container-high overflow-hidden">
+              <div class="w-2/3 h-full rounded-full bg-dark-primary"></div>
+            </div>
+          </article>
+
+          <!-- Glass Theme Card -->
+          <article class="rounded-lg bg-light-surface-container-lowest/75 backdrop-blur-xl border border-light-surface-container-lowest p-3.5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span class="rounded-full bg-light-secondary-container/70 text-light-on-secondary-container px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">Glass</span>
+              <span class="material-symbols-outlined text-[18px] text-light-primary">blur_on</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Solstice Drift</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Frosted · 85% Blur</p>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-light-secondary-container overflow-hidden">
+              <div class="w-1/2 h-full rounded-full bg-light-primary"></div>
+            </div>
+          </article>
+
+          <!-- Tonal Theme Card -->
+          <article class="rounded-lg bg-light-secondary-container border border-light-outline-variant/30 p-3.5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span class="rounded-full bg-light-surface-container-lowest/80 text-light-on-secondary-container px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">Tonal</span>
+              <span class="material-symbols-outlined text-[18px] text-light-on-secondary-container">palette</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <p class="font-title text-title-md text-light-on-secondary-container" data-design-text-token="title-md">Sage Habit</p>
+              <p class="font-body text-body-sm text-light-on-secondary-container tabular-nums" data-design-text-token="body-sm">14-day streak</p>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-light-surface-container-lowest/70 overflow-hidden">
+              <div class="w-4/5 h-full rounded-full bg-light-primary"></div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Stage Footer Caption -->
+        <p class="font-body text-body-sm text-light-on-surface-variant px-1 text-pretty" data-design-text-token="body-sm">
+          Every widget adapts seamlessly to your wallpaper and time of day.
+        </p>
+      </section>
+
+      <!-- Editorial Value Proposition -->
+      <section class="flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">LIGHT · DARK · GLASS · TONAL</span>
+        <h1 class="font-headline text-display-lg-mobile text-light-on-surface text-balance" data-design-text-token="display-lg-mobile">
+          One widget, four distinct moods.
+        </h1>
+        <p class="font-body text-body-md text-light-on-surface-variant text-pretty max-w-prose" data-design-text-token="body-md">
+          Switch between crisp paper, deep obsidian, frosted glass, and sage tonal surfaces in a single tap.
+        </p>
+      </section>
+    </main>
+
+    <!-- Bottom Step Indicator & Primary Action -->
+    <footer class="flex items-center justify-between pt-2">
+      <div class="flex items-center gap-2" aria-label="Step 2 of 3">
+        <span class="w-2 h-2 rounded-full bg-light-outline-variant"></span>
+        <span class="w-6 h-2 rounded-full bg-light-primary"></span>
+        <span class="w-2 h-2 rounded-full bg-light-outline-variant"></span>
+      </div>
+
+      <a href="../lumio-onboarding-3/LumioOnboarding3.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-2 rounded-full bg-light-primary text-light-on-primary px-6 py-3 font-body text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 active:scale-95">
+        <span data-design-text-token="label-lg">Next</span>
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+      </a>
+    </footer>
+
+  </div>
+
+
+</body></html>

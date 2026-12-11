@@ -1,0 +1,6 @@
+{
+  "name": "Lumio",
+  "description": "Modular Android home screen widget gallery and live customizer with Light, Dark, Glass, and Sage Tonal surface presets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

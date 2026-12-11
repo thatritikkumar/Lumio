@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lumio — My Widgets</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="c3a8ed6679b5211a===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent-sage': '#2E7358',
+        'accent-blue': '#3F70C7',
+        'accent-amber': '#C0783E',
+        'light-primary': '#0D5A41',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2E7358',
+        'light-on-primary-container': '#AFF5D3',
+        'light-secondary': '#4B6457',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CAE6D6',
+        'light-on-secondary-container': '#1D352A',
+        'light-tertiary': '#7B3C3B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-background': '#F7FAF6',
+        'light-on-background': '#191C1A',
+        'light-surface': '#F7FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F0',
+        'light-surface-container': '#ECEFEA',
+        'light-surface-container-high': '#E6E9E5',
+        'light-on-surface': '#191C1A',
+        'light-on-surface-variant': '#3F4943',
+        'light-outline': '#707973',
+        'light-outline-variant': '#BFC9C2',
+        'dark-primary': '#8FD5B4',
+        'dark-on-primary': '#003826',
+        'dark-primary-container': '#2E7358',
+        'dark-on-primary-container': '#AFF5D3',
+        'dark-secondary': '#B1CDBD',
+        'dark-on-secondary': '#1D352A',
+        'dark-secondary-container': '#334C40',
+        'dark-on-secondary-container': '#CAE6D6',
+        'dark-tertiary': '#FFB3B1',
+        'dark-on-tertiary': '#551E1F',
+        'dark-background': '#101412',
+        'dark-on-background': '#E0E3DF',
+        'dark-surface': '#101412',
+        'dark-surface-container-lowest': '#0B0F0D',
+        'dark-surface-container-low': '#191C1A',
+        'dark-surface-container': '#1D201E',
+        'dark-surface-container-high': '#272B28',
+        'dark-on-surface': '#E0E3DF',
+        'dark-on-surface-variant': '#BFC9C2',
+        'dark-outline': '#89938C',
+        'dark-outline-variant': '#3F4943',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '6px',
+        'gutter-sm': '10px',
+        'gutter-md': '18px',
+        'gutter-lg': '28px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Wix Madefor Display"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body">
+  <div class="min-h-screen max-w-[390px] mx-auto flex flex-col bg-light-surface dark:bg-dark-surface pb-28">
+
+    <!-- Minimal Editorial Header (Frozen on Scroll) -->
+    <header class="sticky top-0 z-40 px-page-margin pt-6 pb-4 flex items-center justify-between bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-xl border-b border-light-outline-variant/25 dark:border-dark-outline-variant/25">
+      <div class="flex items-center gap-3">
+        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0ibm9uZSI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InNhZ2VCZyIgeDE9IjY0IiB5MT0iMzIiIHgyPSI0NDgiIHkyPSI0ODAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iIzJFNzM1OCIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMEQ1QTQxIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iaW5uZXJHbG93IiB4MT0iMjU2IiB5MT0iMCIgeDI9IjI1NiIgeTI9IjUxMiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjRkZGRkZGIiBzdG9wLW9wYWNpdHk9IjAuMTYiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI0ZGRkZGRiIgc3RvcC1vcGFjaXR5PSIwIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CgogIDwhLS0gT25lIFVJIDkuMSArIE1hdGVyaWFsIDMgU3F1aXJjbGUgQmFzZSAtLT4KICA8cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSI0ODAiIGhlaWdodD0iNDgwIiByeD0iMTE2IiBmaWxsPSJ1cmwoI3NhZ2VCZykiIC8+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iNDgwIiBoZWlnaHQ9IjQ4MCIgcng9IjExNiIgZmlsbD0idXJsKCNpbm5lckdsb3cpIiAvPgogIDxyZWN0IHg9IjE3LjUiIHk9IjE3LjUiIHdpZHRoPSI0NzciIGhlaWdodD0iNDc3IiByeD0iMTE0LjUiIHN0cm9rZT0iI0FGRjVEMyIgc3Ryb2tlLW9wYWNpdHk9IjAuMjIiIHN0cm9rZS13aWR0aD0iMyIgLz4KCiAgPCEtLSBMdW1pbyBNb2R1bGFyIFdpZGdldCBNYXJrIC0tPgogIDxyZWN0IHg9IjEyOCIgeT0iMTI4IiB3aWR0aD0iMTE0IiBoZWlnaHQ9IjExNCIgcng9IjMwIiBmaWxsPSIjQUZGNUQzIiAvPgogIDxjaXJjbGUgY3g9IjMyNyIgY3k9IjE4NSIgcj0iNTciIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC45NiIgLz4KICA8cmVjdCB4PSIxMjgiIHk9IjI3MCIgd2lkdGg9IjExNCIgaGVpZ2h0PSIxMTQiIHJ4PSIzMCIgZmlsbD0iI0FGRjVEMyIgZmlsbC1vcGFjaXR5PSIwLjcyIiAvPgogIDxyZWN0IHg9IjI3MCIgeT0iMjcwIiB3aWR0aD0iMTE0IiBoZWlnaHQ9IjExNCIgcng9IjMwIiBmaWxsPSIjQUZGNUQzIiAvPgo8L3N2Zz4K" alt="Lumio logo" class="w-9 h-9 rounded-xl shrink-0 shadow-sm" data-stitch-original-src="f17e99785bbc04d5===../../images/lumio_app_logo.svg">
+        <div>
+          <h1 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface leading-tight" data-design-text-token="title-lg">My Widgets</h1>
+          <p class="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider mt-0.5">4 Pinned · Active</p>
+        </div>
+      </div>
+
+      <button id="savedThemeToggle" type="button" aria-label="Toggle Light or Dark theme" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/40 dark:border-dark-outline-variant/40 text-light-on-surface dark:text-dark-on-surface shadow-sm">
+        <span id="savedThemeIcon" class="material-symbols-outlined text-[20px]">dark_mode</span>
+      </button>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-5">
+
+      <!-- Active Setup Summary Card -->
+      <section class="rounded-3xl bg-gradient-to-br from-emerald-500/10 via-light-surface-container-lowest to-teal-500/10 dark:from-emerald-500/12 dark:via-dark-surface-container-low dark:to-teal-900/20 border border-light-outline-variant/45 dark:border-dark-outline-variant/45 p-4 shadow-sm flex flex-col gap-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="font-mono text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Home Screen Sync</span>
+            <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">4 of 8 Slots Used</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 px-2.5 py-1 font-mono text-[10.5px] font-semibold">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span id="syncStatusText">System</span>
+          </span>
+        </div>
+
+        <div class="w-full h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+          <div class="w-1/2 h-full rounded-full bg-light-primary dark:bg-dark-primary"></div>
+        </div>
+
+        <!-- Sync Mode Segmented Control -->
+        <div role="tablist" aria-label="Widget appearance sync" class="grid grid-cols-3 gap-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container p-1">
+          <button type="button" data-sync="System" class="js-sync-btn rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface shadow-sm py-1.5 font-body text-label-sm">System</button>
+          <button type="button" data-sync="Light" class="js-sync-btn rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant py-1.5 font-body text-label-sm">Light</button>
+          <button type="button" data-sync="Dark" class="js-sync-btn rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant py-1.5 font-body text-label-sm">Dark</button>
+        </div>
+      </section>
+
+      <!-- Pinned Widgets List -->
+      <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="font-mono text-[10.5px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Pinned on Device</span>
+          <span class="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Tap Edit to customize</span>
+        </div>
+
+        <article class="rounded-3xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/40 dark:border-dark-outline-variant/40 p-3.5 shadow-[0_10px_24px_-10px_rgba(18,18,28,0.08)] dark:shadow-[0_14px_28px_-10px_rgba(0,0,0,0.45)] flex items-center gap-3.5">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBr753FHhroCExu2Dw3Xgf3mpjQAEbcoUXkWMzmmpVC3RWlobyGKt7URmN14OLL_N9_WQHa-MEY4ksdIHqWHH9EF2H6GG6hmJVuveeADshICxVwrIoKsQqVFufCzS7uVVFKE-_b-I4mDn_k34YCKJ2wnb8IZsKJT3uPplrH8Ts3_-SnBIFNRAFgdNxPJwGJ5AzIOC3yugzIEJ3N1QEJUxvJQzhOSAvbLO-jISk9mIu5-T3f8Ki0kQHvpgeSPkQ7IA" alt="Music Compact" class="w-14 h-14 rounded-2xl object-cover shrink-0 shadow-sm" data-stitch-original-src="dbd40b2571528b63===../../images/album_midnight_glass.jpg">
+          <div class="flex-1 min-w-0">
+            <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-md">Music Compact</h2>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="rounded-full bg-light-surface-container dark:bg-dark-surface-container px-2 py-0.5 font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">2×2</span>
+              <span class="rounded-full bg-slate-900/10 dark:bg-white/10 px-2 py-0.5 text-[10.5px] font-medium text-light-on-surface dark:text-dark-on-surface">Dark</span>
+            </div>
+          </div>
+          <a href="../lumio-studio/LumioWidgetStudio.html" class="inline-flex items-center gap-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface px-3.5 py-2 font-body text-label-sm shrink-0">
+            <span>Edit</span>
+            <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+          </a>
+        </article>
+
+        <article class="rounded-3xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/40 dark:border-dark-outline-variant/40 p-3.5 shadow-[0_10px_24px_-10px_rgba(18,18,28,0.08)] dark:shadow-[0_14px_28px_-10px_rgba(0,0,0,0.45)] flex items-center gap-3.5">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBC6Aab-C0vGt3lvekzE9_6a7MTDqzsyikQR5x3lrztuaDF7AFR7jPAH6M4wjzd3MZGIdCRkZg9SkFYV2--roeGWzAf6SRmdISPPHESSlu5PXNN2PkewG-752lzv9lbeCJq8OiVdzPRymkORmfNk2AS0UfV-GwAbbn0jN3BFVZsGtpd8Wm17EWE0zhFaIBKegXFLgdPm234A6ycVTQGQHjGErAJjIqoVSsaVQvIM_NHbUl2BNSAPwF2E-f2" alt="Seoul Weather" class="w-14 h-14 rounded-2xl object-cover shrink-0 shadow-sm" data-stitch-original-src="7918574e1694ac69===../../images/weather_seoul_sky.jpg">
+          <div class="flex-1 min-w-0">
+            <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-md">Seoul Weather</h2>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="rounded-full bg-light-surface-container dark:bg-dark-surface-container px-2 py-0.5 font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">4×4</span>
+              <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-medium text-emerald-800 dark:text-emerald-300">Sage Tonal</span>
+            </div>
+          </div>
+          <a href="../lumio-studio/LumioWidgetStudio.html" class="inline-flex items-center gap-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface px-3.5 py-2 font-body text-label-sm shrink-0">
+            <span>Edit</span>
+            <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+          </a>
+        </article>
+
+        <article class="rounded-3xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/40 dark:border-dark-outline-variant/40 p-3.5 shadow-[0_10px_24px_-10px_rgba(18,18,28,0.08)] dark:shadow-[0_14px_28px_-10px_rgba(0,0,0,0.45)] flex items-center gap-3.5">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAjGUOoW54EvEbqoLwAml2k3e5NEpKyZyN5WWdh9E8OU2n6Jj7QAXhWG8erRWTKiYq9EVFb2uBfrGdYotNJrbl57a0VDo6q6ELz0h-cVruFsEdDk72SDoHRTqxQkUeGxsnuIpw3VZ7LWO8BmqLMUXD9JzKdwsCFDc7VpdkYh9IlY3137KiIxsMc8Yt9u_Hq1z3PjyXbtV8TQ2IBtvx2ZN0uGfNeOhnBPBO7GwN1GP-X7ClxTyU_BMxWLPXtEvXW" alt="Kyoto Trip" class="w-14 h-14 rounded-2xl object-cover shrink-0 shadow-sm" data-stitch-original-src="18fc6a18781a2daf===../../images/travel_kyoto_autumn.jpg">
+          <div class="flex-1 min-w-0">
+            <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-md">Kyoto Trip</h2>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="rounded-full bg-light-surface-container dark:bg-dark-surface-container px-2 py-0.5 font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">2×2</span>
+              <span class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-800 dark:text-amber-300">Light</span>
+            </div>
+          </div>
+          <a href="../lumio-studio/LumioWidgetStudio.html" class="inline-flex items-center gap-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface px-3.5 py-2 font-body text-label-sm shrink-0">
+            <span>Edit</span>
+            <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+          </a>
+        </article>
+
+        <article class="rounded-3xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/40 dark:border-dark-outline-variant/40 p-3.5 shadow-[0_10px_24px_-10px_rgba(18,18,28,0.08)] dark:shadow-[0_14px_28px_-10px_rgba(0,0,0,0.45)] flex items-center gap-3.5">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrA131NXiRarPQYzURg-W6T-T-uq49VfHvCZBb9HOrq1UNJQ0330EFDquGaKYN_w99M-67FcrAhnJ2UPYI2EhFZNjtO-32-RwlezzuY4xOX3U9_sxcNbOFFY85nP_X81rmmVdB044VLItjUyhmnDt5Do3d8E55wLsRygPW6TqbKEl4s1sik69sncjqHYbH-_Nk5D5cKjKmz7VJ484hCB-n4AUFjZlyQX0NPkPNPJZkLJnvjf0GZ34exjlNFFCy8" alt="Buds3 Pro" class="w-14 h-14 rounded-2xl object-cover shrink-0 shadow-sm" data-stitch-original-src="9e9f45a8a5e8cc2c===../../images/device_buds_studio.jpg">
+          <div class="flex-1 min-w-0">
+            <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-md">Buds3 Pro</h2>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="rounded-full bg-light-surface-container dark:bg-dark-surface-container px-2 py-0.5 font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">4×2</span>
+              <span class="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10.5px] font-medium text-blue-800 dark:text-blue-300">Glass</span>
+            </div>
+          </div>
+          <a href="../lumio-studio/LumioWidgetStudio.html" class="inline-flex items-center gap-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface px-3.5 py-2 font-body text-label-sm shrink-0">
+            <span>Edit</span>
+            <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+          </a>
+        </article>
+
+        <!-- Add New Widget Slot -->
+        <a href="../lumio-home/LumioHome.html" class="rounded-3xl border border-dashed border-light-outline-variant/60 dark:border-dark-outline-variant/60 bg-light-surface-container-low/50 dark:bg-dark-surface-container/30 p-3.5 flex items-center justify-center gap-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+          <span class="material-symbols-outlined text-[18px]">add_circle</span>
+          <span class="font-body text-label-lg" data-design-text-token="label-lg">Browse 42 Widgets in Gallery</span>
+        </a>
+      </section>
+    </main>
+
+    <!-- Floating Frosted-Glass Dock Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] rounded-full bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-low/85 backdrop-blur-xl border border-light-outline-variant/45 dark:border-dark-outline-variant/45 shadow-[0_14px_34px_-10px_rgba(13,90,65,0.18),0_4px_12px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_36px_-10px_rgba(0,0,0,0.65)] p-1.5 grid grid-cols-3 gap-1 z-30">
+      <a href="../lumio-home/LumioHome.html" class="flex items-center justify-center gap-1.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container/70 dark:hover:bg-dark-surface-container/60 py-2.5 px-3 transition-all duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[19px]">grid_view</span>
+        <span class="font-body text-label-sm tracking-tight" data-design-text-token="label-sm">Gallery</span>
+      </a>
+      <a href="../lumio-studio/LumioWidgetStudio.html" class="flex items-center justify-center gap-1.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container/70 dark:hover:bg-dark-surface-container/60 py-2.5 px-3 transition-all duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[19px]">palette</span>
+        <span class="font-body text-label-sm tracking-tight" data-design-text-token="label-sm">Studio</span>
+      </a>
+      <a href="../lumio-saved/LumioMyWidgets.html" aria-current="page" class="flex items-center justify-center gap-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary py-2.5 px-3 shadow-sm transition-all duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[19px]" style="font-variation-settings: &#39;FILL&#39; 1;">add_to_home_screen</span>
+        <span class="font-body text-label-sm tracking-tight" data-design-text-token="label-sm">Saved</span>
+      </a>
+    </nav>
+  </div>
+
+  <script>
+    const htmlEl = document.documentElement;
+    document.getElementById('savedThemeToggle').addEventListener('click', () => {
+      const isDark = htmlEl.classList.toggle('dark');
+      document.getElementById('savedThemeIcon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+
+    const syncStatusText = document.getElementById('syncStatusText');
+    document.querySelectorAll('.js-sync-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.js-sync-btn').forEach((b) => {
+          b.className = 'js-sync-btn rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant py-1.5 font-body text-label-sm';
+        });
+        btn.className = 'js-sync-btn rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface shadow-sm py-1.5 font-body text-label-sm';
+        syncStatusText.textContent = btn.dataset.sync;
+      });
+    });
+  </script>
+
+
+</body></html>
