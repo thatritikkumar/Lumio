@@ -40,6 +40,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.audio.LumioMediaCoordinator
 import com.example.data.local.SavedWidgetEntity
 import com.example.model.WidgetType
 import com.example.ui.components.LumioFloatingDock
@@ -256,6 +257,13 @@ private fun LumioAppContent(
                         }
                     },
                     onRequestLivePermissions = requestLivePermissions,
+                    onOpenMediaSyncSettings = {
+                        runCatching {
+                            context.startActivity(LumioMediaCoordinator.openNotificationAccessSettingsIntent())
+                        }.onFailure {
+                            viewModel.notifyMessage("Open Settings > Notification access > Lumio to sync playing music")
+                        }
+                    },
                 )
             }
 

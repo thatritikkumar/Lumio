@@ -14,4 +14,6 @@
     <string name="widget_action_shuffle">Toggle shuffle</string>
     <string name="widget_action_favorite">Toggle favorite track</string>
     <string name="widget_action_quick_toggle">Toggle widget item</string>
+    <string name="media_sync_service_label">Lumio Now Playing Sync</string>
+    <string name="widget_action_sync_audio">Sync Audio</string>
 </resources>

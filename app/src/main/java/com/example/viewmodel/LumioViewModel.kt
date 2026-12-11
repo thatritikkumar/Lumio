@@ -12,11 +12,10 @@ import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
-import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.audio.LumioAudioPlayer
+import com.example.data.audio.LumioMediaCoordinator
 import com.example.data.local.LumioDatabase
 import com.example.data.local.SavedWidgetEntity
 import com.example.data.preferences.LumioPreferences
@@ -173,7 +172,7 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
         base.copy(telemetry = tel)
     }.combine(_studioDraft) { base, draft ->
         base.copy(studioDraft = draft)
-    }.combine(LumioAudioPlayer.state) { base, music ->
+    }.combine(LumioMediaCoordinator.state) { base, music ->
         base.copy(musicState = music)
     }.combine(_checklist) { base, list ->
         base.copy(checklistItems = list)
@@ -186,7 +185,7 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     init {
-        LumioAudioPlayer.init(appContext) { ctx ->
+        LumioMediaCoordinator.init(appContext) { ctx ->
             LumioAppWidgetProvider.syncAllWidgetsAsync(ctx, fetchWeather = false)
         }
         registerReactiveAutoSync()
@@ -263,6 +262,7 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onAppResumed() {
         registerCalendarObserverIfPermitted()
+        LumioMediaCoordinator.refreshExternalSessions(appContext, notifyWidgets = true)
         _checklist.value = LumioWidgetStateStore.readChecklist(appContext)
         _habitDays.value = LumioWidgetStateStore.readHabitDays(appContext)
         refreshDeviceTelemetry(fetchWeather = false, pushToHomeWidgets = true)
@@ -430,23 +430,23 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleMusicPlay() {
-        LumioAudioPlayer.togglePlayPause(appContext)
+        LumioMediaCoordinator.togglePlayPause(appContext)
     }
 
     fun skipMusicPrevious() {
-        LumioAudioPlayer.previousTrack(appContext)
+        LumioMediaCoordinator.previousTrack(appContext)
     }
 
     fun skipMusicNext() {
-        LumioAudioPlayer.nextTrack(appContext)
+        LumioMediaCoordinator.nextTrack(appContext)
     }
 
     fun toggleMusicFavorite() {
-        LumioAudioPlayer.toggleFavorite(appContext)
+        LumioMediaCoordinator.toggleFavorite(appContext)
     }
 
     fun toggleMusicShuffle() {
-        LumioAudioPlayer.toggleShuffle(appContext)
+        LumioMediaCoordinator.toggleShuffle(appContext)
     }
 
     fun toggleChecklistItem(itemId: Int) {

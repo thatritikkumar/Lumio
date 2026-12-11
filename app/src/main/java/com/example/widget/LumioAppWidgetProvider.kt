@@ -12,7 +12,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
-import com.example.data.audio.LumioAudioPlayer
+import com.example.data.audio.LumioMediaCoordinator
 import com.example.data.local.SavedWidgetEntity
 import com.example.data.preferences.LumioWidgetStateStore
 import com.example.data.telemetry.DeviceTelemetryProvider
@@ -78,10 +78,9 @@ open class LumioAppWidgetProvider(
         appWidgetIds: IntArray,
     ) {
         LumioWidgetSyncJobService.scheduleAll(context)
-        ensureAudioPlayerInitialized(context)
+        ensureMediaCoordinatorInitialized(context)
 
-        // 1. IMMEDIATELY render synchronously with live local device telemetry & bundled artwork
-        // so the actual widget appears on the Home Screen in <20ms with zero blank state.
+        // 1. IMMEDIATELY render synchronously with live local device telemetry & active media session
         val localTelemetry = runCatching { DeviceTelemetryProvider(context).readSnapshot() }
             .getOrDefault(DeviceTelemetryState())
         for (appWidgetId in appWidgetIds) {
@@ -135,7 +134,7 @@ open class LumioAppWidgetProvider(
         newOptions: Bundle,
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        ensureAudioPlayerInitialized(context)
+        ensureMediaCoordinatorInitialized(context)
         val existing = readOrBindConfig(context, appWidgetId, defaultProviderSize)
         val effectiveSize = resolveEffectiveSize(newOptions, existing.size)
         val updatedConfig = existing.copy(size = effectiveSize)
@@ -160,7 +159,7 @@ open class LumioAppWidgetProvider(
         val action = intent.action ?: return
         when (action) {
             ACTION_PIN_SUCCESS -> {
-                ensureAudioPlayerInitialized(context)
+                ensureMediaCoordinatorInitialized(context)
                 val appWidgetId = intent.getIntExtra(
                     AppWidgetManager.EXTRA_APPWIDGET_ID,
                     AppWidgetManager.INVALID_APPWIDGET_ID,
@@ -190,32 +189,32 @@ open class LumioAppWidgetProvider(
             }
 
             ACTION_WIDGET_MEDIA_TOGGLE -> {
-                ensureAudioPlayerInitialized(context)
-                LumioAudioPlayer.togglePlayPause(context)
+                ensureMediaCoordinatorInitialized(context)
+                LumioMediaCoordinator.togglePlayPause(context)
                 triggerAsyncSync(context, fetchWeather = false)
             }
 
             ACTION_WIDGET_MEDIA_PREV -> {
-                ensureAudioPlayerInitialized(context)
-                LumioAudioPlayer.previousTrack(context)
+                ensureMediaCoordinatorInitialized(context)
+                LumioMediaCoordinator.previousTrack(context)
                 triggerAsyncSync(context, fetchWeather = false)
             }
 
             ACTION_WIDGET_MEDIA_NEXT -> {
-                ensureAudioPlayerInitialized(context)
-                LumioAudioPlayer.nextTrack(context)
+                ensureMediaCoordinatorInitialized(context)
+                LumioMediaCoordinator.nextTrack(context)
                 triggerAsyncSync(context, fetchWeather = false)
             }
 
             ACTION_WIDGET_MEDIA_FAV -> {
-                ensureAudioPlayerInitialized(context)
-                LumioAudioPlayer.toggleFavorite(context)
+                ensureMediaCoordinatorInitialized(context)
+                LumioMediaCoordinator.toggleFavorite(context)
                 triggerAsyncSync(context, fetchWeather = false)
             }
 
             ACTION_WIDGET_MEDIA_SHUFFLE -> {
-                ensureAudioPlayerInitialized(context)
-                LumioAudioPlayer.toggleShuffle(context)
+                ensureMediaCoordinatorInitialized(context)
+                LumioMediaCoordinator.toggleShuffle(context)
                 triggerAsyncSync(context, fetchWeather = false)
             }
 
@@ -292,8 +291,8 @@ open class LumioAppWidgetProvider(
 
         private val providerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-        private fun ensureAudioPlayerInitialized(context: Context) {
-            LumioAudioPlayer.init(context.applicationContext) { ctx ->
+        private fun ensureMediaCoordinatorInitialized(context: Context) {
+            LumioMediaCoordinator.init(context.applicationContext) { ctx ->
                 syncAllWidgetsAsync(ctx, fetchWeather = false)
             }
         }
@@ -312,11 +311,6 @@ open class LumioAppWidgetProvider(
 
         private fun keyFor(id: Int, suffix: String): String = "widget_${id}_$suffix"
 
-        /**
-         * Resolves the effective Lumio grid size from Launcher cell options.
-         * Checks width BEFORE height so tall 2x2 cells on modern phones never get
-         * misclassified as 4x4.
-         */
         internal fun resolveEffectiveSize(options: Bundle?, fallback: WidgetSize): WidgetSize {
             if (options == null) return fallback
             val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
@@ -331,7 +325,6 @@ open class LumioAppWidgetProvider(
 
         fun saveDefaultConfig(context: Context, entity: SavedWidgetEntity) {
             val config = entity.toBoundConfig()
-            // Synchronous commit() ensures immediate Launcher onUpdate() reads the exact pinned widget
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                 .putString("${DEFAULT_PREFIX}_$SUFFIX_TITLE", config.title)
                 .putString("${DEFAULT_PREFIX}_$SUFFIX_TYPE", config.type.name)
@@ -426,7 +419,7 @@ open class LumioAppWidgetProvider(
 
         fun requestPinToHomeScreen(context: Context, entity: SavedWidgetEntity): PinWidgetResult {
             saveDefaultConfig(context, entity)
-            ensureAudioPlayerInitialized(context)
+            ensureMediaCoordinatorInitialized(context)
             LumioWidgetSyncJobService.scheduleAll(context)
             syncAllWidgetsAsync(context, fetchWeather = false)
 
@@ -444,8 +437,6 @@ open class LumioAppWidgetProvider(
             val telemetry = runCatching { DeviceTelemetryProvider(context).readSnapshot() }
                 .getOrDefault(DeviceTelemetryState())
 
-            // Lightweight preview-only RemoteViews (no PendingIntents, compact bitmap)
-            // so Pixel Launcher / Launcher3 renders the exact Lumio widget inside the Pin dialog.
             val previewViews = buildRemoteViews(
                 context = context,
                 appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID,
@@ -556,6 +547,13 @@ open class LumioAppWidgetProvider(
             )
         }
 
+        private fun accentCircleDrawable(accent: WidgetAccent): Int = when (accent) {
+            WidgetAccent.EMERALD -> R.drawable.bg_lumio_media_circle_emerald
+            WidgetAccent.INDIGO -> R.drawable.bg_lumio_media_circle_indigo
+            WidgetAccent.AMBER -> R.drawable.bg_lumio_media_circle_amber
+            WidgetAccent.ROSE -> R.drawable.bg_lumio_media_circle_rose
+        }
+
         private fun buildRemoteViews(
             context: Context,
             appWidgetId: Int,
@@ -571,11 +569,12 @@ open class LumioAppWidgetProvider(
                 WidgetSize.SIZE_4X4 -> R.layout.lumio_home_widget_large
             }
 
-            val musicState = LumioAudioPlayer.currentState(context)
+            val musicState = LumioMediaCoordinator.currentState(context)
             val checklist = LumioWidgetStateStore.readChecklist(context)
             val habitDays = LumioWidgetStateStore.readHabitDays(context)
             val cellWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
             val cellHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+            val palette = LumioWidgetCanvasStyle.resolvePalette(config.surfaceTheme, config.accent)
 
             val renderedBitmap = LumioWidgetCanvasRenderer.render(
                 context = context,
@@ -594,6 +593,8 @@ open class LumioAppWidgetProvider(
                 setImageViewBitmap(R.id.lumio_widget_canvas, renderedBitmap)
 
                 if (!forPreview) {
+                    // Attach app-launch click ONLY to the background Canvas ImageView (never the root FrameLayout)
+                    // so interactive child ImageButtons always receive taps directly across all Android launchers.
                     val launchIntent = Intent(context, MainActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     }
@@ -603,22 +604,37 @@ open class LumioAppWidgetProvider(
                         launchIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                     )
-                    setOnClickPendingIntent(R.id.lumio_widget_root, launchPendingIntent)
+                    setOnClickPendingIntent(R.id.lumio_widget_canvas, launchPendingIntent)
+
+                    val playIcon = if (musicState.isPlaying) {
+                        R.drawable.ic_lumio_media_pause
+                    } else {
+                        R.drawable.ic_lumio_media_play
+                    }
+                    val playBg = accentCircleDrawable(config.accent)
+                    val syncAudioPi = PendingIntent.getActivity(
+                        context,
+                        (appWidgetId * 37 + 901) and 0x7FFFFFFF,
+                        LumioMediaCoordinator.openNotificationAccessSettingsIntent(),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
 
                     when (config.size) {
                         WidgetSize.SIZE_2X2 -> {
                             when (config.type) {
                                 WidgetType.MUSIC_GLASS -> {
-                                    setViewVisibility(R.id.lumio_hotspot_top_right, View.VISIBLE)
+                                    setViewVisibility(R.id.lumio_btn_play, View.VISIBLE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    setInt(R.id.lumio_btn_play, "setBackgroundResource", playBg)
+                                    setImageViewResource(R.id.lumio_btn_play, playIcon)
                                     setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_top_right,
+                                        R.id.lumio_btn_play,
                                         buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_TOGGLE),
                                     )
                                 }
 
                                 WidgetType.HABIT -> {
-                                    setViewVisibility(R.id.lumio_hotspot_top_right, View.GONE)
+                                    setViewVisibility(R.id.lumio_btn_play, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
                                     setOnClickPendingIntent(
                                         R.id.lumio_hotspot_bottom,
@@ -627,7 +643,7 @@ open class LumioAppWidgetProvider(
                                 }
 
                                 WidgetType.NOTES -> {
-                                    setViewVisibility(R.id.lumio_hotspot_top_right, View.GONE)
+                                    setViewVisibility(R.id.lumio_btn_play, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
                                     setOnClickPendingIntent(
                                         R.id.lumio_hotspot_bottom,
@@ -636,7 +652,7 @@ open class LumioAppWidgetProvider(
                                 }
 
                                 else -> {
-                                    setViewVisibility(R.id.lumio_hotspot_top_right, View.GONE)
+                                    setViewVisibility(R.id.lumio_btn_play, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
                                 }
                             }
@@ -645,16 +661,37 @@ open class LumioAppWidgetProvider(
                         WidgetSize.SIZE_4X2 -> {
                             when (config.type) {
                                 WidgetType.MUSIC_GLASS -> {
-                                    setViewVisibility(R.id.lumio_hotspot_primary, View.VISIBLE)
+                                    setViewVisibility(R.id.lumio_music_controls_4x2, View.VISIBLE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    setInt(R.id.lumio_btn_play, "setBackgroundResource", playBg)
+                                    setImageViewResource(R.id.lumio_btn_play, playIcon)
+                                    setInt(R.id.lumio_btn_prev, "setColorFilter", palette.textPrimary)
+                                    setInt(R.id.lumio_btn_next, "setColorFilter", palette.textPrimary)
                                     setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_primary,
+                                        R.id.lumio_btn_prev,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_PREV),
+                                    )
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_btn_play,
                                         buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_TOGGLE),
                                     )
+                                    setOnClickPendingIntent(
+                                        R.id.lumio_btn_next,
+                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_NEXT),
+                                    )
+
+                                    if (!musicState.mediaSyncPermissionGranted) {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.VISIBLE)
+                                        setTextColor(R.id.lumio_btn_sync_audio, palette.accentText)
+                                        setOnClickPendingIntent(R.id.lumio_btn_sync_audio, syncAudioPi)
+                                    } else {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
+                                    }
                                 }
 
                                 WidgetType.HABIT -> {
-                                    setViewVisibility(R.id.lumio_hotspot_primary, View.GONE)
+                                    setViewVisibility(R.id.lumio_music_controls_4x2, View.GONE)
+                                    setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
                                     setOnClickPendingIntent(
                                         R.id.lumio_hotspot_bottom,
@@ -663,7 +700,8 @@ open class LumioAppWidgetProvider(
                                 }
 
                                 WidgetType.NOTES -> {
-                                    setViewVisibility(R.id.lumio_hotspot_primary, View.GONE)
+                                    setViewVisibility(R.id.lumio_music_controls_4x2, View.GONE)
+                                    setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
                                     setOnClickPendingIntent(
                                         R.id.lumio_hotspot_bottom,
@@ -672,7 +710,8 @@ open class LumioAppWidgetProvider(
                                 }
 
                                 else -> {
-                                    setViewVisibility(R.id.lumio_hotspot_primary, View.GONE)
+                                    setViewVisibility(R.id.lumio_music_controls_4x2, View.GONE)
+                                    setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
                                 }
                             }
@@ -683,30 +722,55 @@ open class LumioAppWidgetProvider(
                                 WidgetType.MUSIC_GLASS -> {
                                     setViewVisibility(R.id.lumio_music_controls_bar, View.VISIBLE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    setInt(R.id.lumio_btn_play, "setBackgroundResource", playBg)
+                                    setImageViewResource(R.id.lumio_btn_play, playIcon)
+                                    setInt(R.id.lumio_btn_prev, "setColorFilter", palette.textPrimary)
+                                    setInt(R.id.lumio_btn_next, "setColorFilter", palette.textPrimary)
+                                    setInt(
+                                        R.id.lumio_btn_shuffle,
+                                        "setColorFilter",
+                                        if (musicState.isShuffle) palette.accentPrimary else palette.textSecondary,
+                                    )
+                                    setImageViewResource(
+                                        R.id.lumio_btn_fav,
+                                        if (musicState.isFavorite) R.drawable.ic_lumio_media_heart_filled
+                                        else R.drawable.ic_lumio_media_heart_outline,
+                                    )
+                                    setInt(R.id.lumio_btn_fav, "setColorFilter", palette.accentPrimary)
+
                                     setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_shuffle,
+                                        R.id.lumio_btn_shuffle,
                                         buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_SHUFFLE),
                                     )
                                     setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_prev,
+                                        R.id.lumio_btn_prev,
                                         buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_PREV),
                                     )
                                     setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_play,
+                                        R.id.lumio_btn_play,
                                         buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_TOGGLE),
                                     )
                                     setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_next,
+                                        R.id.lumio_btn_next,
                                         buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_NEXT),
                                     )
                                     setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_fav,
+                                        R.id.lumio_btn_fav,
                                         buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_MEDIA_FAV),
                                     )
+
+                                    if (!musicState.mediaSyncPermissionGranted) {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.VISIBLE)
+                                        setTextColor(R.id.lumio_btn_sync_audio, palette.accentText)
+                                        setOnClickPendingIntent(R.id.lumio_btn_sync_audio, syncAudioPi)
+                                    } else {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
+                                    }
                                 }
 
                                 WidgetType.HABIT -> {
                                     setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
+                                    setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
                                     setOnClickPendingIntent(
                                         R.id.lumio_hotspot_bottom,
@@ -716,6 +780,7 @@ open class LumioAppWidgetProvider(
 
                                 WidgetType.NOTES -> {
                                     setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
+                                    setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
                                     setOnClickPendingIntent(
                                         R.id.lumio_hotspot_bottom,
@@ -725,6 +790,7 @@ open class LumioAppWidgetProvider(
 
                                 else -> {
                                     setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
+                                    setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
                                 }
                             }

@@ -1,9 +1,11 @@
 package com.example.ui.widgets
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,7 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -147,6 +152,35 @@ internal fun CircularProgressRing(
     }
 }
 
+@Composable
+private fun MusicArtworkBox(
+    albumArtBitmap: Bitmap?,
+    artUrl: String,
+    contentDescription: String,
+    size: Dp,
+    cornerRadius: Dp,
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    if (albumArtBitmap != null && !albumArtBitmap.isRecycled) {
+        val imageBitmap = remember(albumArtBitmap) { albumArtBitmap.asImageBitmap() }
+        Image(
+            bitmap = imageBitmap,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(size)
+                .clip(shape),
+        )
+    } else {
+        LumioNetworkImage(
+            url = artUrl,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(size),
+            shape = shape,
+        )
+    }
+}
+
 // 01. Lumio Music Glass
 @Composable
 fun MusicGlassWidget(
@@ -200,18 +234,20 @@ fun MusicGlassWidget(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        LumioNetworkImage(
-                            url = artUrl,
+                        MusicArtworkBox(
+                            albumArtBitmap = musicState.albumArtBitmap,
+                            artUrl = artUrl,
                             contentDescription = displayTitle,
-                            modifier = Modifier.size(44.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            size = 44.dp,
+                            cornerRadius = 12.dp,
                         )
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(accentPrimary)
-                                .clickable { onTogglePlay() },
+                                .clickable { onTogglePlay() }
+                                .testTag("music_play_2x2"),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -224,7 +260,7 @@ fun MusicGlassWidget(
                     }
                     Column {
                         WidgetBadgePill(
-                            text = musicState.qualityBadge,
+                            text = if (musicState.isExternalSession) musicState.sourceAppLabel else musicState.qualityBadge,
                             bgColor = accentPillBg,
                             textColor = accentText,
                         )
@@ -281,13 +317,19 @@ fun MusicGlassWidget(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "GLASS AUDIO · 4×2",
+                            text = if (musicState.isExternalSession) "NOW PLAYING · 4×2" else "GLASS AUDIO · 4×2",
                             fontFamily = MonoFontFamily,
                             fontSize = 10.5.sp,
                             color = palette.textSubtle,
                         )
                         WidgetBadgePill(
-                            text = if (musicState.isPlaying) "Playing" else "Spatial Hi-Fi",
+                            text = if (musicState.isExternalSession) {
+                                musicState.sourceAppLabel
+                            } else if (musicState.isPlaying) {
+                                "Playing"
+                            } else {
+                                "Spatial Hi-Fi"
+                            },
                             bgColor = palette.pillBackground,
                             textColor = palette.textSecondary,
                         )
@@ -295,13 +337,14 @@ fun MusicGlassWidget(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        LumioNetworkImage(
-                            url = artUrl,
+                        MusicArtworkBox(
+                            albumArtBitmap = musicState.albumArtBitmap,
+                            artUrl = artUrl,
                             contentDescription = displayTitle,
-                            modifier = Modifier.size(52.dp),
-                            shape = RoundedCornerShape(16.dp),
+                            size = 52.dp,
+                            cornerRadius = 16.dp,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -312,27 +355,67 @@ fun MusicGlassWidget(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${musicState.artist} · ${musicState.qualityBadge}",
+                                text = if (musicState.isExternalSession) {
+                                    musicState.artist
+                                } else {
+                                    "${musicState.artist} · ${musicState.qualityBadge}"
+                                },
                                 fontSize = 12.sp,
                                 color = palette.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(accentPrimary)
-                                .clickable { onTogglePlay() },
-                            contentAlignment = Alignment.Center,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Icon(
-                                imageVector = if (musicState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (musicState.isPlaying) "Pause" else "Play",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onPrevious)
+                                    .testTag("music_prev_4x2"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SkipPrevious,
+                                    contentDescription = "Previous",
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(accentPrimary)
+                                    .clickable { onTogglePlay() }
+                                    .testTag("music_play_4x2"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (musicState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (musicState.isPlaying) "Pause" else "Play",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onNext)
+                                    .testTag("music_next_4x2"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SkipNext,
+                                    contentDescription = "Next",
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                     Row(
@@ -395,13 +478,19 @@ fun MusicGlassWidget(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "GLASS AUDIO · 4×4",
+                            text = if (musicState.isExternalSession) "NOW PLAYING · 4×4" else "GLASS AUDIO · 4×4",
                             fontFamily = MonoFontFamily,
                             fontSize = 10.5.sp,
                             color = palette.textSubtle,
                         )
                         WidgetBadgePill(
-                            text = if (musicState.isPlaying) "Playing Live" else "Spatial Hi-Fi",
+                            text = if (musicState.isExternalSession) {
+                                musicState.sourceAppLabel
+                            } else if (musicState.isPlaying) {
+                                "Playing Live"
+                            } else {
+                                "Spatial Hi-Fi"
+                            },
                             bgColor = palette.pillBackground,
                             textColor = palette.textSecondary,
                         )
@@ -411,11 +500,12 @@ fun MusicGlassWidget(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        LumioNetworkImage(
-                            url = artUrl,
+                        MusicArtworkBox(
+                            albumArtBitmap = musicState.albumArtBitmap,
+                            artUrl = artUrl,
                             contentDescription = displayTitle,
-                            modifier = Modifier.size(80.dp),
-                            shape = RoundedCornerShape(18.dp),
+                            size = 80.dp,
+                            cornerRadius = 18.dp,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             WidgetBadgePill(
@@ -432,7 +522,11 @@ fun MusicGlassWidget(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${musicState.artist} · 96 kHz",
+                                text = if (musicState.isExternalSession) {
+                                    musicState.artist
+                                } else {
+                                    "${musicState.artist} · 96 kHz"
+                                },
                                 fontSize = 12.sp,
                                 color = palette.textSecondary,
                                 maxLines = 1,
@@ -474,7 +568,8 @@ fun MusicGlassWidget(
                                 .size(38.dp)
                                 .clip(CircleShape)
                                 .background(if (musicState.isShuffle) accentPillBg else Color.Transparent)
-                                .clickable { onToggleShuffle() },
+                                .clickable { onToggleShuffle() }
+                                .testTag("music_shuffle_4x4"),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -488,7 +583,8 @@ fun MusicGlassWidget(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .clickable(onClick = onPrevious),
+                                .clickable(onClick = onPrevious)
+                                .testTag("music_prev_4x4"),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = palette.textPrimary, modifier = Modifier.size(24.dp))
@@ -498,7 +594,8 @@ fun MusicGlassWidget(
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .background(accentPrimary)
-                                .clickable { onTogglePlay() },
+                                .clickable { onTogglePlay() }
+                                .testTag("music_play_4x4"),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -512,7 +609,8 @@ fun MusicGlassWidget(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .clickable(onClick = onNext),
+                                .clickable(onClick = onNext)
+                                .testTag("music_next_4x4"),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = palette.textPrimary, modifier = Modifier.size(24.dp))
@@ -521,7 +619,8 @@ fun MusicGlassWidget(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .clickable { onToggleFavorite() },
+                                .clickable { onToggleFavorite() }
+                                .testTag("music_fav_4x4"),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(

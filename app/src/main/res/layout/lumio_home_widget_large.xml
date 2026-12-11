@@ -13,57 +13,134 @@
         android:src="@drawable/ic_lumio_widget_thumb_placeholder"
         android:contentDescription="@string/widget_description" />
 
-    <!-- Bottom 5-button interactive Music transport row for 4x4 Music Glass widget -->
+    <!-- One-tap Notification Access prompt pill on 4x4 Music widget when media sync is not yet enabled -->
+    <TextView
+        android:id="@+id/lumio_btn_sync_audio"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="13dp"
+        android:layout_marginEnd="15dp"
+        android:background="@drawable/bg_lumio_widget_pill"
+        android:clickable="true"
+        android:focusable="true"
+        android:paddingLeft="10dp"
+        android:paddingRight="10dp"
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp"
+        android:text="@string/widget_action_sync_audio"
+        android:textColor="#059669"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- Real native 5-button interactive Music transport row for 4x4 Music Glass widget -->
     <LinearLayout
         android:id="@+id/lumio_music_controls_bar"
         android:layout_width="match_parent"
-        android:layout_height="68dp"
+        android:layout_height="58dp"
         android:layout_gravity="bottom"
+        android:layout_marginBottom="12dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingLeft="12dp"
         android:paddingRight="12dp"
-        android:paddingBottom="8dp"
         android:visibility="gone">
 
-        <TextView
-            android:id="@+id/lumio_hotspot_shuffle"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/widget_action_shuffle" />
+            android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/lumio_hotspot_prev"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/widget_action_previous" />
+            <ImageButton
+                android:id="@+id/lumio_btn_shuffle"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_lumio_media_btn_ripple"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_lumio_media_shuffle"
+                android:contentDescription="@string/widget_action_shuffle" />
+        </FrameLayout>
 
-        <TextView
-            android:id="@+id/lumio_hotspot_play"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/widget_action_play_pause" />
+            android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/lumio_hotspot_next"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/widget_action_next" />
+            <ImageButton
+                android:id="@+id/lumio_btn_prev"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_lumio_media_btn_ripple"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_lumio_media_prev"
+                android:contentDescription="@string/widget_action_previous" />
+        </FrameLayout>
 
-        <TextView
-            android:id="@+id/lumio_hotspot_fav"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/widget_action_favorite" />
+            android:layout_weight="1">
+
+            <ImageButton
+                android:id="@+id/lumio_btn_play"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_lumio_media_circle_emerald"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_lumio_media_play"
+                android:contentDescription="@string/widget_action_play_pause" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageButton
+                android:id="@+id/lumio_btn_next"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_lumio_media_btn_ripple"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_lumio_media_next"
+                android:contentDescription="@string/widget_action_next" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageButton
+                android:id="@+id/lumio_btn_fav"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_lumio_media_btn_ripple"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_lumio_media_heart_filled"
+                android:contentDescription="@string/widget_action_favorite" />
+        </FrameLayout>
 
     </LinearLayout>
 
@@ -74,6 +151,8 @@
         android:layout_height="72dp"
         android:layout_gravity="bottom"
         android:background="@android:color/transparent"
+        android:clickable="true"
+        android:focusable="true"
         android:contentDescription="@string/widget_action_quick_toggle"
         android:visibility="gone" />
 

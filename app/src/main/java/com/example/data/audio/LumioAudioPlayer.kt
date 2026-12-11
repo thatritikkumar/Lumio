@@ -223,6 +223,12 @@ object LumioAudioPlayer {
         onWidgetSyncNeeded?.invoke(appCtx)
     }
 
+    fun pauseIfPlaying(context: Context) {
+        if (isPlayingInternal) {
+            pauseInternal(context.applicationContext)
+        }
+    }
+
     private fun pauseInternal(appCtx: Context) {
         isPlayingInternal = false
         tickerJob?.cancel()

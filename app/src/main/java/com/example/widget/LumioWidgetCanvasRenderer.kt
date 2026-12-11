@@ -88,7 +88,19 @@ internal object LumioWidgetCanvasRenderer {
         val fonts = LumioWidgetCanvasStyle.fonts(context)
 
         when (config.type) {
-            WidgetType.MUSIC_GLASS -> drawMusicGlass(context, canvas, w, h, dp, config, palette, fonts, musicState, allowNetworkPhoto)
+            WidgetType.MUSIC_GLASS -> drawMusicGlass(
+                context = context,
+                canvas = canvas,
+                w = w,
+                h = h,
+                dp = dp,
+                config = config,
+                p = palette,
+                f = fonts,
+                music = musicState,
+                allowNetwork = allowNetworkPhoto,
+                drawInteractiveButtons = forPreview,
+            )
             WidgetType.WEATHER_PREMIUM -> drawWeatherPremium(context, canvas, w, h, dp, config.size, fonts, telemetry, allowNetworkPhoto)
             WidgetType.COUNTDOWN -> drawCountdown(context, canvas, w, h, dp, config.size, fonts, telemetry, allowNetworkPhoto)
             WidgetType.BATTERY -> drawBattery(canvas, w, h, dp, config.size, palette, fonts, telemetry)
@@ -118,19 +130,25 @@ internal object LumioWidgetCanvasRenderer {
         f: CanvasTypefaces,
         music: MusicPlaybackState,
         allowNetwork: Boolean,
+        drawInteractiveButtons: Boolean,
     ) {
         LumioWidgetCanvasStyle.drawCardSurface(canvas, w, h, dp, p)
+        val externalArt = music.albumArtBitmap?.takeIf { !it.isRecycled }
         val artUrl = music.albumArtUrl.ifBlank { LumioImageUrls.ALBUM_VELVET_HORIZON }
-        val artBmp = LumioWidgetCanvasStyle.loadReferenceBitmap(context, artUrl, allowNetwork, reqSize = 200)
-        val trimVelvet = resolveReferenceFallbackDrawable(artUrl) == R.drawable.img_album_velvet_1797015226594
+        val artBmp = externalArt ?: LumioWidgetCanvasStyle.loadReferenceBitmap(context, artUrl, allowNetwork, reqSize = 200)
+        val trimVelvet = externalArt == null && resolveReferenceFallbackDrawable(artUrl) == R.drawable.img_album_velvet_1797015226594
         val title = music.title
+        val showNativeSyncPill = !drawInteractiveButtons && !music.mediaSyncPermissionGranted
 
         when (config.size) {
             WidgetSize.SIZE_2X2 -> {
                 val pad = 14f * dp
                 LumioWidgetCanvasStyle.drawRoundedArtwork(canvas, artBmp, RectF(pad, pad, pad + 44f * dp, pad + 44f * dp), 12f * dp, trimVelvet)
-                LumioWidgetCanvasStyle.drawPlayPauseCircle(canvas, w - pad - 17f * dp, pad + 22f * dp, 17f * dp, p.accentPrimary, music.isPlaying)
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, music.qualityBadge.take(12), pad, pad + 64f * dp, p.accentPillBg, p.accentText, dp, f.body, alignRight = false)
+                if (drawInteractiveButtons) {
+                    LumioWidgetCanvasStyle.drawPlayPauseCircle(canvas, w - pad - 17f * dp, pad + 22f * dp, 17f * dp, p.accentPrimary, music.isPlaying)
+                }
+                val badgeLabel = if (music.isExternalSession) music.sourceAppLabel.take(12) else music.qualityBadge.take(12)
+                LumioWidgetCanvasStyle.drawPillBadge(canvas, badgeLabel, pad, pad + 64f * dp, p.accentPillBg, p.accentText, dp, f.body, alignRight = false)
                 val titlePaint = LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 13.5f * dp, f.display, bold = true)
                 LumioWidgetCanvasStyle.drawEllipsizedText(canvas, title, pad, pad + 92f * dp, w - pad * 2, titlePaint)
                 val subPaint = LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 11f * dp, f.body)
@@ -140,17 +158,34 @@ internal object LumioWidgetCanvasRenderer {
 
             WidgetSize.SIZE_4X2 -> {
                 val pad = 16f * dp
+                val kickerText = if (music.isExternalSession) "NOW PLAYING · 4×2" else "GLASS AUDIO · 4×2"
                 val kickerPaint = LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono)
-                canvas.drawText("GLASS AUDIO · 4×2", pad, pad + 12f * dp, kickerPaint)
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, if (music.isPlaying) "Playing" else "Spatial Hi-Fi", w - pad, pad + 9f * dp, p.pillBg, p.textSecondary, dp, f.body)
+                canvas.drawText(kickerText, pad, pad + 12f * dp, kickerPaint)
+                if (!showNativeSyncPill) {
+                    val headerPill = when {
+                        music.isExternalSession -> music.sourceAppLabel
+                        music.isPlaying -> "Playing"
+                        else -> "Spatial Hi-Fi"
+                    }
+                    LumioWidgetCanvasStyle.drawPillBadge(canvas, headerPill, w - pad, pad + 9f * dp, p.pillBg, p.textSecondary, dp, f.body)
+                }
 
                 val rowTop = pad + 30f * dp
                 LumioWidgetCanvasStyle.drawRoundedArtwork(canvas, artBmp, RectF(pad, rowTop, pad + 52f * dp, rowTop + 52f * dp), 16f * dp, trimVelvet)
                 val textLeft = pad + 64f * dp
-                val textMaxW = w - textLeft - pad - 50f * dp
-                LumioWidgetCanvasStyle.drawEllipsizedText(canvas, title, textLeft, rowTop + 22f * dp, textMaxW, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 16f * dp, f.display, bold = true))
-                LumioWidgetCanvasStyle.drawEllipsizedText(canvas, "${music.artist} · ${music.qualityBadge}", textLeft, rowTop + 40f * dp, textMaxW, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12f * dp, f.body))
-                LumioWidgetCanvasStyle.drawPlayPauseCircle(canvas, w - pad - 20f * dp, rowTop + 26f * dp, 20f * dp, p.accentPrimary, music.isPlaying)
+                // Reserve space on the right for Prev + Play/Pause + Next transport cluster
+                val textMaxW = (w - textLeft - pad - 118f * dp).coerceAtLeast(60f * dp)
+                LumioWidgetCanvasStyle.drawEllipsizedText(canvas, title, textLeft, rowTop + 22f * dp, textMaxW, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 15.5f * dp, f.display, bold = true))
+                val subtitle = if (music.isExternalSession) music.artist else "${music.artist} · ${music.qualityBadge}"
+                LumioWidgetCanvasStyle.drawEllipsizedText(canvas, subtitle, textLeft, rowTop + 40f * dp, textMaxW, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12f * dp, f.body))
+
+                if (drawInteractiveButtons) {
+                    val cy = rowTop + 26f * dp
+                    val playCx = w - pad - 50f * dp
+                    LumioWidgetCanvasStyle.drawSkipIcon(canvas, playCx - 34f * dp, cy, 18f * dp, p.textPrimary, isNext = false)
+                    LumioWidgetCanvasStyle.drawPlayPauseCircle(canvas, playCx, cy, 19f * dp, p.accentPrimary, music.isPlaying)
+                    LumioWidgetCanvasStyle.drawSkipIcon(canvas, playCx + 34f * dp, cy, 18f * dp, p.textPrimary, isNext = true)
+                }
 
                 val barY = h - pad - 8f * dp
                 val timePaint = LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono)
@@ -162,36 +197,46 @@ internal object LumioWidgetCanvasRenderer {
 
             WidgetSize.SIZE_4X4 -> {
                 val pad = 18f * dp
-                canvas.drawText("GLASS AUDIO · 4×4", pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, if (music.isPlaying) "Playing Live" else "Spatial Hi-Fi", w - pad, pad + 10f * dp, p.pillBg, p.textSecondary, dp, f.body)
+                val kickerText = if (music.isExternalSession) "NOW PLAYING · 4×4" else "GLASS AUDIO · 4×4"
+                canvas.drawText(kickerText, pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
+                if (!showNativeSyncPill) {
+                    val headerPill = when {
+                        music.isExternalSession -> music.sourceAppLabel
+                        music.isPlaying -> "Playing Live"
+                        else -> "Spatial Hi-Fi"
+                    }
+                    LumioWidgetCanvasStyle.drawPillBadge(canvas, headerPill, w - pad, pad + 10f * dp, p.pillBg, p.textSecondary, dp, f.body)
+                }
 
                 val heroTop = pad + 38f * dp
                 LumioWidgetCanvasStyle.drawRoundedArtwork(canvas, artBmp, RectF(pad, heroTop, pad + 88f * dp, heroTop + 88f * dp), 18f * dp, trimVelvet)
                 val textLeft = pad + 104f * dp
                 val maxW = w - textLeft - pad
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, music.qualityBadge, textLeft, heroTop + 14f * dp, p.accentPillBg, p.accentText, dp, f.body, alignRight = false)
+                LumioWidgetCanvasStyle.drawPillBadge(canvas, music.qualityBadge.take(18), textLeft, heroTop + 14f * dp, p.accentPillBg, p.accentText, dp, f.body, alignRight = false)
                 LumioWidgetCanvasStyle.drawEllipsizedText(canvas, title, textLeft, heroTop + 48f * dp, maxW, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 21f * dp, f.display, bold = true))
-                LumioWidgetCanvasStyle.drawEllipsizedText(canvas, "${music.artist} · 96 kHz", textLeft, heroTop + 69f * dp, maxW, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12.5f * dp, f.body))
+                val artistLine = if (music.isExternalSession) music.artist else "${music.artist} · 96 kHz"
+                LumioWidgetCanvasStyle.drawEllipsizedText(canvas, artistLine, textLeft, heroTop + 69f * dp, maxW, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12.5f * dp, f.body))
 
-                val barTop = h * 0.57f
+                val barTop = h * 0.56f
                 LumioWidgetCanvasStyle.drawProgressBar(canvas, RectF(pad, barTop, w - pad, barTop + 7f * dp), music.progressFraction, p.trackBg, p.accentPrimary)
                 canvas.drawText(music.elapsedLabel, pad, barTop + 24f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 11f * dp, f.mono))
                 canvas.drawText(music.totalLabel, w - pad, barTop + 24f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 11f * dp, f.mono, align = Paint.Align.RIGHT))
 
-                val ctrlY = h - pad - 30f * dp
-                val step = (w - pad * 2) / 5f
-                val c0 = pad + step * 0.5f
-                val c1 = pad + step * 1.5f
-                val c2 = pad + step * 2.5f
-                val c3 = pad + step * 3.5f
-                val c4 = pad + step * 4.5f
-                // Shuffle dot/indicator
-                val shufPaint = LumioWidgetCanvasStyle.makeTextPaint(if (music.isShuffle) p.accentPrimary else p.textSecondary, 13f * dp, f.mono, bold = true, align = Paint.Align.CENTER)
-                canvas.drawText("⇄", c0, ctrlY + 5f * dp, shufPaint)
-                LumioWidgetCanvasStyle.drawSkipIcon(canvas, c1, ctrlY, 22f * dp, p.textPrimary, isNext = false)
-                LumioWidgetCanvasStyle.drawPlayPauseCircle(canvas, c2, ctrlY, 26f * dp, p.accentPrimary, music.isPlaying)
-                LumioWidgetCanvasStyle.drawSkipIcon(canvas, c3, ctrlY, 22f * dp, p.textPrimary, isNext = true)
-                LumioWidgetCanvasStyle.drawHeartIcon(canvas, c4, ctrlY, 22f * dp, p.accentPrimary, filled = music.isFavorite)
+                if (drawInteractiveButtons) {
+                    val ctrlY = h - pad - 30f * dp
+                    val step = (w - pad * 2) / 5f
+                    val c0 = pad + step * 0.5f
+                    val c1 = pad + step * 1.5f
+                    val c2 = pad + step * 2.5f
+                    val c3 = pad + step * 3.5f
+                    val c4 = pad + step * 4.5f
+                    val shufPaint = LumioWidgetCanvasStyle.makeTextPaint(if (music.isShuffle) p.accentPrimary else p.textSecondary, 13f * dp, f.mono, bold = true, align = Paint.Align.CENTER)
+                    canvas.drawText("⇄", c0, ctrlY + 5f * dp, shufPaint)
+                    LumioWidgetCanvasStyle.drawSkipIcon(canvas, c1, ctrlY, 22f * dp, p.textPrimary, isNext = false)
+                    LumioWidgetCanvasStyle.drawPlayPauseCircle(canvas, c2, ctrlY, 26f * dp, p.accentPrimary, music.isPlaying)
+                    LumioWidgetCanvasStyle.drawSkipIcon(canvas, c3, ctrlY, 22f * dp, p.textPrimary, isNext = true)
+                    LumioWidgetCanvasStyle.drawHeartIcon(canvas, c4, ctrlY, 22f * dp, p.accentPrimary, filled = music.isFavorite)
+                }
             }
         }
     }

@@ -13,13 +13,20 @@
         android:src="@drawable/ic_lumio_widget_thumb_placeholder"
         android:contentDescription="@string/widget_description" />
 
-    <!-- Top-right interactive touch target (2x2 Music Play/Pause button) -->
-    <TextView
-        android:id="@+id/lumio_hotspot_top_right"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
+    <!-- Real native Play/Pause circular ImageButton for 2x2 Music Glass widget -->
+    <ImageButton
+        android:id="@+id/lumio_btn_play"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:layout_gravity="top|end"
-        android:background="@android:color/transparent"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_lumio_media_circle_emerald"
+        android:clickable="true"
+        android:focusable="true"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_lumio_media_play"
         android:contentDescription="@string/widget_action_play_pause"
         android:visibility="gone" />
 
@@ -30,6 +37,8 @@
         android:layout_height="48dp"
         android:layout_gravity="bottom"
         android:background="@android:color/transparent"
+        android:clickable="true"
+        android:focusable="true"
         android:contentDescription="@string/widget_action_quick_toggle"
         android:visibility="gone" />
 
