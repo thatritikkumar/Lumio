@@ -78,7 +78,7 @@ enum class WidgetType(
         category = WidgetCategory.TRACKING,
         defaultAccent = WidgetAccent.EMERALD,
         thumbnailUrl = LumioImageUrls.DEVICE_BUDS_STUDIO,
-        defaultSummary = "3 Active · 4 Parcels",
+        defaultSummary = "Live Parcel & Order Sync",
     ),
     DELIVERY(
         numberCode = "03",
@@ -87,7 +87,7 @@ enum class WidgetType(
         category = WidgetCategory.TRACKING,
         defaultAccent = WidgetAccent.EMERALD,
         thumbnailUrl = LumioImageUrls.DEVICE_BUDS_STUDIO,
-        defaultSummary = "Aether Monitor · Today",
+        defaultSummary = "Live Delivery Spotlight",
     ),
     HABIT(
         numberCode = "04",
@@ -293,7 +293,32 @@ data class ChecklistItemState(
     val id: Int,
     val text: String,
     val isDone: Boolean,
+    val sourceLabel: String = "Manual",
+    val isAutoSynced: Boolean = false,
+    val updatedAtMillis: Long = System.currentTimeMillis(),
 )
+
+data class NotesSyncState(
+    val listTitle: String = "My Checklist",
+    val listSubtitle: String = "",
+    val items: List<ChecklistItemState> = emptyList(),
+    val linkedFileUri: String = "",
+    val linkedFileName: String = "",
+    val notificationAccessGranted: Boolean = false,
+    val lastSyncedLabel: String = "",
+) {
+    val doneCount: Int
+        get() = items.count { it.isDone }
+
+    val totalCount: Int
+        get() = items.size
+
+    val progressFraction: Float
+        get() = if (items.isEmpty()) 0f else doneCount.toFloat() / items.size.toFloat()
+
+    val hasLinkedFile: Boolean
+        get() = linkedFileUri.isNotBlank()
+}
 
 data class MusicPlaybackState(
     val trackIndex: Int = 0,
@@ -312,3 +337,63 @@ data class MusicPlaybackState(
     val elapsedLabel: String = "1:24",
     val totalLabel: String = "3:42",
 )
+
+enum class DeliveryStage(
+    val displayLabel: String,
+    val shortLabel: String,
+    val defaultProgress: Int,
+    val stepIndex: Int,
+    val urgencyRank: Int,
+) {
+    ORDERED("Ordered", "Ordered", 20, 0, 3),
+    SHIPPED("Shipped", "Shipped", 45, 1, 2),
+    IN_TRANSIT("In transit", "In transit", 68, 1, 1),
+    OUT_FOR_DELIVERY("Out for delivery", "Out today", 85, 2, 0),
+    DELIVERED("Delivered", "✓ Delivered", 100, 3, 4);
+
+    fun nextStage(): DeliveryStage = when (this) {
+        ORDERED -> SHIPPED
+        SHIPPED -> IN_TRANSIT
+        IN_TRANSIT -> OUT_FOR_DELIVERY
+        OUT_FOR_DELIVERY -> DELIVERED
+        DELIVERED -> DELIVERED
+    }
+}
+
+data class DeliveryTimelineEvent(
+    val label: String,
+    val timeLabel: String,
+)
+
+data class TrackedDelivery(
+    val id: String,
+    val itemTitle: String,
+    val carrierOrApp: String,
+    val sourcePackage: String = "",
+    val stage: DeliveryStage = DeliveryStage.ORDERED,
+    val progressPercent: Int = stage.defaultProgress,
+    val etaLabel: String = "Today",
+    val statusDetail: String = "",
+    val trackingCode: String = "",
+    val isAutoDetected: Boolean = false,
+    val isPinned: Boolean = false,
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val events: List<DeliveryTimelineEvent> = emptyList(),
+)
+
+data class DeliverySyncState(
+    val deliveries: List<TrackedDelivery> = emptyList(),
+    val notificationAccessGranted: Boolean = false,
+) {
+    val activeCount: Int
+        get() = deliveries.count { it.stage != DeliveryStage.DELIVERED }
+
+    val totalCount: Int
+        get() = deliveries.size
+
+    val primaryDelivery: TrackedDelivery?
+        get() = deliveries.firstOrNull { it.isPinned }
+            ?: deliveries.firstOrNull { it.stage != DeliveryStage.DELIVERED }
+            ?: deliveries.firstOrNull()
+}
+

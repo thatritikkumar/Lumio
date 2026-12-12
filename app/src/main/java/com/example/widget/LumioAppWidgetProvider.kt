@@ -13,7 +13,9 @@ import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
 import com.example.data.audio.LumioMediaCoordinator
+import com.example.data.delivery.LumioDeliveryCoordinator
 import com.example.data.local.SavedWidgetEntity
+import com.example.data.notes.LumioNotesCoordinator
 import com.example.data.preferences.LumioWidgetStateStore
 import com.example.data.telemetry.DeviceTelemetryProvider
 import com.example.model.DeviceTelemetryState
@@ -225,7 +227,43 @@ open class LumioAppWidgetProvider(
             }
 
             ACTION_WIDGET_CHECKLIST_NEXT -> {
-                LumioWidgetStateStore.toggleNextOpenChecklistItem(context)
+                ensureMediaCoordinatorInitialized(context)
+                LumioNotesCoordinator.toggleItemAtVisibleIndex(context, LumioNotesCoordinator.SLOT_NEXT_OPEN_2X2)
+                context.sendBroadcast(Intent(ACTION_SHARED_STATE_CHANGED).setPackage(context.packageName))
+                triggerAsyncSync(context, fetchWeather = false)
+            }
+
+            ACTION_WIDGET_NOTES_TOGGLE_4X2 -> {
+                ensureMediaCoordinatorInitialized(context)
+                LumioNotesCoordinator.toggleItemAtVisibleIndex(context, LumioNotesCoordinator.SLOT_FEATURED_4X2)
+                context.sendBroadcast(Intent(ACTION_SHARED_STATE_CHANGED).setPackage(context.packageName))
+                triggerAsyncSync(context, fetchWeather = false)
+            }
+
+            ACTION_WIDGET_NOTES_TOGGLE_0 -> {
+                ensureMediaCoordinatorInitialized(context)
+                LumioNotesCoordinator.toggleItemAtVisibleIndex(context, 0)
+                context.sendBroadcast(Intent(ACTION_SHARED_STATE_CHANGED).setPackage(context.packageName))
+                triggerAsyncSync(context, fetchWeather = false)
+            }
+
+            ACTION_WIDGET_NOTES_TOGGLE_1 -> {
+                ensureMediaCoordinatorInitialized(context)
+                LumioNotesCoordinator.toggleItemAtVisibleIndex(context, 1)
+                context.sendBroadcast(Intent(ACTION_SHARED_STATE_CHANGED).setPackage(context.packageName))
+                triggerAsyncSync(context, fetchWeather = false)
+            }
+
+            ACTION_WIDGET_NOTES_TOGGLE_2 -> {
+                ensureMediaCoordinatorInitialized(context)
+                LumioNotesCoordinator.toggleItemAtVisibleIndex(context, 2)
+                context.sendBroadcast(Intent(ACTION_SHARED_STATE_CHANGED).setPackage(context.packageName))
+                triggerAsyncSync(context, fetchWeather = false)
+            }
+
+            ACTION_WIDGET_NOTES_TOGGLE_3 -> {
+                ensureMediaCoordinatorInitialized(context)
+                LumioNotesCoordinator.toggleItemAtVisibleIndex(context, 3)
                 context.sendBroadcast(Intent(ACTION_SHARED_STATE_CHANGED).setPackage(context.packageName))
                 triggerAsyncSync(context, fetchWeather = false)
             }
@@ -280,6 +318,11 @@ open class LumioAppWidgetProvider(
         const val ACTION_WIDGET_MEDIA_SHUFFLE = "com.example.lumio.ACTION_WIDGET_MEDIA_SHUFFLE"
         const val ACTION_WIDGET_HABIT_TOGGLE = "com.example.lumio.ACTION_WIDGET_HABIT_TOGGLE"
         const val ACTION_WIDGET_CHECKLIST_NEXT = "com.example.lumio.ACTION_WIDGET_CHECKLIST_NEXT"
+        const val ACTION_WIDGET_NOTES_TOGGLE_4X2 = "com.example.lumio.ACTION_WIDGET_NOTES_TOGGLE_4X2"
+        const val ACTION_WIDGET_NOTES_TOGGLE_0 = "com.example.lumio.ACTION_WIDGET_NOTES_TOGGLE_0"
+        const val ACTION_WIDGET_NOTES_TOGGLE_1 = "com.example.lumio.ACTION_WIDGET_NOTES_TOGGLE_1"
+        const val ACTION_WIDGET_NOTES_TOGGLE_2 = "com.example.lumio.ACTION_WIDGET_NOTES_TOGGLE_2"
+        const val ACTION_WIDGET_NOTES_TOGGLE_3 = "com.example.lumio.ACTION_WIDGET_NOTES_TOGGLE_3"
         const val ACTION_SHARED_STATE_CHANGED = "com.example.lumio.ACTION_SHARED_STATE_CHANGED"
 
         private const val EXTRA_TITLE = "extra_lumio_title"
@@ -294,6 +337,12 @@ open class LumioAppWidgetProvider(
         private fun ensureMediaCoordinatorInitialized(context: Context) {
             LumioMediaCoordinator.init(context.applicationContext) { ctx ->
                 syncAllWidgetsAsync(ctx, fetchWeather = false)
+            }
+            LumioDeliveryCoordinator.init(context.applicationContext) { ctx ->
+                syncAllWidgetsAsync(ctx, fetchWeather = false)
+            }
+            LumioNotesCoordinator.init(context.applicationContext) {
+                syncAllWidgetsAsync(context.applicationContext, fetchWeather = false)
             }
         }
 
@@ -570,7 +619,9 @@ open class LumioAppWidgetProvider(
             }
 
             val musicState = LumioMediaCoordinator.currentState(context)
-            val checklist = LumioWidgetStateStore.readChecklist(context)
+            val deliveryState = LumioDeliveryCoordinator.currentState(context)
+            val notesState = LumioNotesCoordinator.currentState(context)
+            val checklist = notesState.items
             val habitDays = LumioWidgetStateStore.readHabitDays(context)
             val cellWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
             val cellHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
@@ -583,6 +634,8 @@ open class LumioAppWidgetProvider(
                 musicState = musicState,
                 checklist = checklist,
                 habitDays = habitDays,
+                deliveryState = deliveryState,
+                notesState = notesState,
                 allowNetworkPhoto = loadNetworkThumb && !forPreview,
                 forPreview = forPreview,
                 cellWidthDp = cellWidthDp,
@@ -595,12 +648,25 @@ open class LumioAppWidgetProvider(
                 if (!forPreview) {
                     // Attach app-launch click ONLY to the background Canvas ImageView (never the root FrameLayout)
                     // so interactive child ImageButtons always receive taps directly across all Android launchers.
+                    val isDeliveryWidget = config.type == WidgetType.TRACK_HUB || config.type == WidgetType.DELIVERY
+                    val isNotesWidget = config.type == WidgetType.NOTES
                     val launchIntent = Intent(context, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        if (isDeliveryWidget) {
+                            putExtra(MainActivity.EXTRA_OPEN_DELIVERY_MANAGER, true)
+                        }
+                        if (isNotesWidget) {
+                            putExtra(MainActivity.EXTRA_OPEN_NOTES_MANAGER, true)
+                        }
+                    }
+                    val launchReqSalt = when {
+                        isDeliveryWidget -> 7
+                        isNotesWidget -> 11
+                        else -> 1
                     }
                     val launchPendingIntent = PendingIntent.getActivity(
                         context,
-                        appWidgetId.coerceAtLeast(0),
+                        (appWidgetId.coerceAtLeast(0) * 13 + launchReqSalt) and 0x7FFFFFFF,
                         launchIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                     )
@@ -644,11 +710,15 @@ open class LumioAppWidgetProvider(
 
                                 WidgetType.NOTES -> {
                                     setViewVisibility(R.id.lumio_btn_play, View.GONE)
-                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
-                                    setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_bottom,
-                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_CHECKLIST_NEXT),
-                                    )
+                                    if (notesState.items.isNotEmpty()) {
+                                        setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
+                                        setOnClickPendingIntent(
+                                            R.id.lumio_hotspot_bottom,
+                                            buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_CHECKLIST_NEXT),
+                                        )
+                                    } else {
+                                        setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    }
                                 }
 
                                 else -> {
@@ -682,6 +752,20 @@ open class LumioAppWidgetProvider(
 
                                     if (!musicState.mediaSyncPermissionGranted) {
                                         setViewVisibility(R.id.lumio_btn_sync_audio, View.VISIBLE)
+                                        setTextViewText(R.id.lumio_btn_sync_audio, context.getString(R.string.widget_action_sync_audio))
+                                        setTextColor(R.id.lumio_btn_sync_audio, palette.accentText)
+                                        setOnClickPendingIntent(R.id.lumio_btn_sync_audio, syncAudioPi)
+                                    } else {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
+                                    }
+                                }
+
+                                WidgetType.TRACK_HUB, WidgetType.DELIVERY -> {
+                                    setViewVisibility(R.id.lumio_music_controls_4x2, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    if (!deliveryState.notificationAccessGranted) {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.VISIBLE)
+                                        setTextViewText(R.id.lumio_btn_sync_audio, context.getString(R.string.widget_action_sync_apps))
                                         setTextColor(R.id.lumio_btn_sync_audio, palette.accentText)
                                         setOnClickPendingIntent(R.id.lumio_btn_sync_audio, syncAudioPi)
                                     } else {
@@ -701,12 +785,24 @@ open class LumioAppWidgetProvider(
 
                                 WidgetType.NOTES -> {
                                     setViewVisibility(R.id.lumio_music_controls_4x2, View.GONE)
-                                    setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
-                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
-                                    setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_bottom,
-                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_CHECKLIST_NEXT),
-                                    )
+                                    val notesSyncActive = notesState.notificationAccessGranted || notesState.hasLinkedFile
+                                    if (!notesSyncActive) {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.VISIBLE)
+                                        setTextViewText(R.id.lumio_btn_sync_audio, context.getString(R.string.widget_action_sync_notes))
+                                        setTextColor(R.id.lumio_btn_sync_audio, palette.accentText)
+                                        setOnClickPendingIntent(R.id.lumio_btn_sync_audio, syncAudioPi)
+                                    } else {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
+                                    }
+                                    if (notesState.items.isNotEmpty()) {
+                                        setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
+                                        setOnClickPendingIntent(
+                                            R.id.lumio_hotspot_bottom,
+                                            buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_NOTES_TOGGLE_4X2),
+                                        )
+                                    } else {
+                                        setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    }
                                 }
 
                                 else -> {
@@ -721,6 +817,7 @@ open class LumioAppWidgetProvider(
                             when (config.type) {
                                 WidgetType.MUSIC_GLASS -> {
                                     setViewVisibility(R.id.lumio_music_controls_bar, View.VISIBLE)
+                                    setViewVisibility(R.id.lumio_notes_rows_4x4, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
                                     setInt(R.id.lumio_btn_play, "setBackgroundResource", playBg)
                                     setImageViewResource(R.id.lumio_btn_play, playIcon)
@@ -761,6 +858,21 @@ open class LumioAppWidgetProvider(
 
                                     if (!musicState.mediaSyncPermissionGranted) {
                                         setViewVisibility(R.id.lumio_btn_sync_audio, View.VISIBLE)
+                                        setTextViewText(R.id.lumio_btn_sync_audio, context.getString(R.string.widget_action_sync_audio))
+                                        setTextColor(R.id.lumio_btn_sync_audio, palette.accentText)
+                                        setOnClickPendingIntent(R.id.lumio_btn_sync_audio, syncAudioPi)
+                                    } else {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
+                                    }
+                                }
+
+                                WidgetType.TRACK_HUB, WidgetType.DELIVERY -> {
+                                    setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
+                                    setViewVisibility(R.id.lumio_notes_rows_4x4, View.GONE)
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    if (!deliveryState.notificationAccessGranted) {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.VISIBLE)
+                                        setTextViewText(R.id.lumio_btn_sync_audio, context.getString(R.string.widget_action_sync_apps))
                                         setTextColor(R.id.lumio_btn_sync_audio, palette.accentText)
                                         setOnClickPendingIntent(R.id.lumio_btn_sync_audio, syncAudioPi)
                                     } else {
@@ -770,6 +882,7 @@ open class LumioAppWidgetProvider(
 
                                 WidgetType.HABIT -> {
                                     setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
+                                    setViewVisibility(R.id.lumio_notes_rows_4x4, View.GONE)
                                     setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
                                     setOnClickPendingIntent(
@@ -780,16 +893,48 @@ open class LumioAppWidgetProvider(
 
                                 WidgetType.NOTES -> {
                                     setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
-                                    setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
-                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.VISIBLE)
-                                    setOnClickPendingIntent(
-                                        R.id.lumio_hotspot_bottom,
-                                        buildActionPendingIntent(context, appWidgetId, ACTION_WIDGET_CHECKLIST_NEXT),
+                                    setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
+                                    val notesSyncActive = notesState.notificationAccessGranted || notesState.hasLinkedFile
+                                    if (!notesSyncActive) {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.VISIBLE)
+                                        setTextViewText(R.id.lumio_btn_sync_audio, context.getString(R.string.widget_action_sync_notes))
+                                        setTextColor(R.id.lumio_btn_sync_audio, palette.accentText)
+                                        setOnClickPendingIntent(R.id.lumio_btn_sync_audio, syncAudioPi)
+                                    } else {
+                                        setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
+                                    }
+
+                                    val rowIds = listOf(
+                                        R.id.lumio_notes_row_0 to ACTION_WIDGET_NOTES_TOGGLE_0,
+                                        R.id.lumio_notes_row_1 to ACTION_WIDGET_NOTES_TOGGLE_1,
+                                        R.id.lumio_notes_row_2 to ACTION_WIDGET_NOTES_TOGGLE_2,
+                                        R.id.lumio_notes_row_3 to ACTION_WIDGET_NOTES_TOGGLE_3,
                                     )
+                                    if (notesState.items.isNotEmpty()) {
+                                        setViewVisibility(R.id.lumio_notes_rows_4x4, View.VISIBLE)
+                                        val visibleCount = notesState.items.size.coerceAtMost(4)
+                                        rowIds.forEachIndexed { idx, (viewId, actionName) ->
+                                            if (idx < visibleCount) {
+                                                setViewVisibility(viewId, View.VISIBLE)
+                                                setOnClickPendingIntent(
+                                                    viewId,
+                                                    buildActionPendingIntent(context, appWidgetId, actionName),
+                                                )
+                                            } else {
+                                                setViewVisibility(viewId, View.GONE)
+                                            }
+                                        }
+                                    } else {
+                                        setViewVisibility(R.id.lumio_notes_rows_4x4, View.GONE)
+                                        rowIds.forEach { (viewId, _) ->
+                                            setViewVisibility(viewId, View.GONE)
+                                        }
+                                    }
                                 }
 
                                 else -> {
                                     setViewVisibility(R.id.lumio_music_controls_bar, View.GONE)
+                                    setViewVisibility(R.id.lumio_notes_rows_4x4, View.GONE)
                                     setViewVisibility(R.id.lumio_btn_sync_audio, View.GONE)
                                     setViewVisibility(R.id.lumio_hotspot_bottom, View.GONE)
                                 }

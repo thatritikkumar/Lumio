@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.ChecklistItemState
+import com.example.model.DeliverySyncState
 import com.example.model.DeviceTelemetryState
 import com.example.model.MusicPlaybackState
+import com.example.model.NotesSyncState
 import com.example.model.WidgetAccent
 import com.example.model.WidgetSize
 import com.example.model.WidgetSurfaceTheme
@@ -23,6 +25,8 @@ fun LumioWidgetCard(
     musicState: MusicPlaybackState,
     checklistItems: List<ChecklistItemState>,
     habitDays: List<Boolean>,
+    deliveryState: DeliverySyncState = DeliverySyncState(),
+    notesState: NotesSyncState = NotesSyncState(items = checklistItems),
     cornerRadius: Dp = 24.dp,
     opacityFraction: Float = 1f,
     customTitle: String? = null,
@@ -33,6 +37,9 @@ fun LumioWidgetCard(
     onToggleMusicShuffle: () -> Unit = {},
     onToggleChecklistItem: (Int) -> Unit = {},
     onToggleHabitDay: (Int) -> Unit = {},
+    onOpenNotificationAccess: () -> Unit = {},
+    onManageDeliveries: () -> Unit = {},
+    onManageNotes: () -> Unit = {},
     onCardClick: (() -> Unit)? = null,
 ) {
     val appDark = LocalIsDarkTheme.current
@@ -66,6 +73,9 @@ fun LumioWidgetCard(
             accent = accent,
             isGlass = isGlass,
             cornerRadius = cornerRadius,
+            deliveryState = deliveryState,
+            onOpenNotificationAccess = onOpenNotificationAccess,
+            onManageDeliveries = onManageDeliveries,
             onCardClick = onCardClick,
         )
 
@@ -75,6 +85,9 @@ fun LumioWidgetCard(
             accent = accent,
             isGlass = isGlass,
             cornerRadius = cornerRadius,
+            deliveryState = deliveryState,
+            onOpenNotificationAccess = onOpenNotificationAccess,
+            onManageDeliveries = onManageDeliveries,
             onCardClick = onCardClick,
         )
 
@@ -157,8 +170,10 @@ fun LumioWidgetCard(
             palette = palette,
             isGlass = isGlass,
             cornerRadius = cornerRadius,
-            items = checklistItems,
+            notesState = notesState,
             onToggleItem = onToggleChecklistItem,
+            onOpenNotificationAccess = onOpenNotificationAccess,
+            onManageNotes = onManageNotes,
             onCardClick = onCardClick,
         )
 

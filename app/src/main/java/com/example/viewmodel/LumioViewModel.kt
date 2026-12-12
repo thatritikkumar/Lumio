@@ -9,6 +9,7 @@ import android.database.ContentObserver
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
@@ -16,15 +17,20 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.audio.LumioMediaCoordinator
+import com.example.data.delivery.LumioDeliveryCoordinator
 import com.example.data.local.LumioDatabase
 import com.example.data.local.SavedWidgetEntity
+import com.example.data.notes.LumioNotesCoordinator
 import com.example.data.preferences.LumioPreferences
 import com.example.data.preferences.LumioWidgetStateStore
 import com.example.data.repository.WidgetRepository
 import com.example.data.telemetry.DeviceTelemetryProvider
 import com.example.model.ChecklistItemState
+import com.example.model.DeliveryStage
+import com.example.model.DeliverySyncState
 import com.example.model.DeviceTelemetryState
 import com.example.model.MusicPlaybackState
+import com.example.model.NotesSyncState
 import com.example.model.SyncMode
 import com.example.model.WidgetAccent
 import com.example.model.WidgetCategory
@@ -73,6 +79,8 @@ data class LumioUiState(
     val telemetry: DeviceTelemetryState = DeviceTelemetryState(),
     val studioDraft: StudioDraftState = StudioDraftState(),
     val musicState: MusicPlaybackState = MusicPlaybackState(),
+    val deliveryState: DeliverySyncState = DeliverySyncState(),
+    val notesState: NotesSyncState = NotesSyncState(),
     val checklistItems: List<ChecklistItemState> = emptyList(),
     val habitDaysCompleted: List<Boolean> = listOf(true, true, true, true, true, true, false),
 )
@@ -105,8 +113,10 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action ?: return
             if (action == LumioAppWidgetProvider.ACTION_SHARED_STATE_CHANGED) {
-                _checklist.value = LumioWidgetStateStore.readChecklist(appContext)
+                val freshNotes = LumioNotesCoordinator.currentState(appContext)
+                _checklist.value = freshNotes.items
                 _habitDays.value = LumioWidgetStateStore.readHabitDays(appContext)
+                LumioDeliveryCoordinator.currentState(appContext)
                 return
             }
             val pushToHome = when (action) {
@@ -174,8 +184,10 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
         base.copy(studioDraft = draft)
     }.combine(LumioMediaCoordinator.state) { base, music ->
         base.copy(musicState = music)
-    }.combine(_checklist) { base, list ->
-        base.copy(checklistItems = list)
+    }.combine(LumioDeliveryCoordinator.state) { base, delivery ->
+        base.copy(deliveryState = delivery)
+    }.combine(LumioNotesCoordinator.state) { base, notes ->
+        base.copy(notesState = notes, checklistItems = notes.items)
     }.combine(_habitDays) { base, days ->
         base.copy(habitDaysCompleted = days)
     }.stateIn(
@@ -187,6 +199,12 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     init {
         LumioMediaCoordinator.init(appContext) { ctx ->
             LumioAppWidgetProvider.syncAllWidgetsAsync(ctx, fetchWeather = false)
+        }
+        LumioDeliveryCoordinator.init(appContext) { ctx ->
+            LumioAppWidgetProvider.syncAllWidgetsAsync(ctx, fetchWeather = false)
+        }
+        LumioNotesCoordinator.init(appContext) {
+            LumioAppWidgetProvider.syncAllWidgetsAsync(appContext, fetchWeather = false)
         }
         registerReactiveAutoSync()
         LumioWidgetSyncJobService.scheduleAll(appContext)
@@ -263,7 +281,9 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     fun onAppResumed() {
         registerCalendarObserverIfPermitted()
         LumioMediaCoordinator.refreshExternalSessions(appContext, notifyWidgets = true)
-        _checklist.value = LumioWidgetStateStore.readChecklist(appContext)
+        LumioDeliveryCoordinator.refreshPermissionAndRescan(appContext, notifyWidgets = true)
+        LumioNotesCoordinator.refreshPermissionAndRescan(appContext, notifyWidgets = true)
+        _checklist.value = LumioNotesCoordinator.currentState(appContext).items
         _habitDays.value = LumioWidgetStateStore.readHabitDays(appContext)
         refreshDeviceTelemetry(fetchWeather = false, pushToHomeWidgets = true)
     }
@@ -450,15 +470,141 @@ class LumioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleChecklistItem(itemId: Int) {
-        val updated = LumioWidgetStateStore.toggleChecklistItem(appContext, itemId)
-        _checklist.value = updated
-        LumioAppWidgetProvider.syncAllWidgetsAsync(appContext, fetchWeather = false)
+        val updated = LumioNotesCoordinator.toggleItemById(appContext, itemId)
+        _checklist.value = updated.items
+    }
+
+    fun addNotesTasks(rawInput: String) {
+        val added = LumioNotesCoordinator.addTasksFromInput(appContext, rawInput)
+        _checklist.value = LumioNotesCoordinator.currentState(appContext).items
+        if (added > 0) {
+            _snackbarMessage.value = "Added $added ${if (added == 1) "task" else "tasks"} — widgets synced"
+        }
+    }
+
+    fun updateNotesListMeta(title: String, subtitle: String) {
+        LumioNotesCoordinator.updateListMeta(appContext, title, subtitle)
+        _snackbarMessage.value = "Updated checklist title — widgets synced"
+    }
+
+    fun editNotesItem(itemId: Int, newText: String) {
+        LumioNotesCoordinator.editItemText(appContext, itemId, newText)
+    }
+
+    fun deleteNotesItem(itemId: Int) {
+        LumioNotesCoordinator.deleteItem(appContext, itemId)
+        _checklist.value = LumioNotesCoordinator.currentState(appContext).items
+    }
+
+    fun clearCompletedNotes() {
+        LumioNotesCoordinator.clearCompleted(appContext)
+        _checklist.value = LumioNotesCoordinator.currentState(appContext).items
+        _snackbarMessage.value = "Cleared completed tasks"
+    }
+
+    fun rescanNotesNotifications() {
+        val found = LumioNotesCoordinator.refreshPermissionAndRescan(appContext, notifyWidgets = true)
+        _snackbarMessage.value = if (found > 0) {
+            "Synced active notes & reminders to widgets"
+        } else {
+            "Scanned active notifications — no new note reminders found"
+        }
+    }
+
+    fun importSharedNote(subject: String?, sharedText: String) {
+        val count = LumioNotesCoordinator.importSharedText(appContext, subject, sharedText)
+        _checklist.value = LumioNotesCoordinator.currentState(appContext).items
+        _snackbarMessage.value = if (count > 0) {
+            "Synced $count ${if (count == 1) "task" else "tasks"} from shared note"
+        } else {
+            "Checklist already up to date"
+        }
+    }
+
+    fun linkNotesFile(uri: Uri) {
+        val ok = LumioNotesCoordinator.linkFile(appContext, uri)
+        _checklist.value = LumioNotesCoordinator.currentState(appContext).items
+        _snackbarMessage.value = if (ok) {
+            "Linked checklist file for two-way sync"
+        } else {
+            "Could not open the selected file"
+        }
+    }
+
+    fun syncLinkedNotesFile() {
+        val changed = LumioNotesCoordinator.syncLinkedFileFromDisk(appContext, notifyWidgets = true)
+        _checklist.value = LumioNotesCoordinator.currentState(appContext).items
+        _snackbarMessage.value = if (changed) {
+            "Synced updates from linked file"
+        } else {
+            "Linked file is already up to date"
+        }
+    }
+
+    fun unlinkNotesFile() {
+        LumioNotesCoordinator.unlinkFile(appContext)
+        _snackbarMessage.value = "Unlinked checklist file"
     }
 
     fun toggleHabitDay(index: Int) {
         val updated = LumioWidgetStateStore.toggleHabitDay(appContext, index)
         _habitDays.value = updated
         LumioAppWidgetProvider.syncAllWidgetsAsync(appContext, fetchWeather = false)
+    }
+
+    fun rescanDeliveryNotifications() {
+        val found = LumioDeliveryCoordinator.refreshPermissionAndRescan(appContext, notifyWidgets = true)
+        _snackbarMessage.value = if (found > 0) {
+            "Synced $found active delivery ${if (found == 1) "update" else "updates"}"
+        } else {
+            "Scanned active notifications — no new delivery alerts"
+        }
+    }
+
+    fun saveManualDelivery(
+        existingId: String?,
+        itemTitle: String,
+        carrierOrApp: String,
+        stage: DeliveryStage,
+        etaLabel: String,
+        statusDetail: String,
+        trackingCode: String,
+        pinAsPrimary: Boolean,
+    ) {
+        val saved = LumioDeliveryCoordinator.addOrUpdateManualDelivery(
+            context = appContext,
+            existingId = existingId,
+            itemTitle = itemTitle,
+            carrierOrApp = carrierOrApp,
+            stage = stage,
+            etaLabel = etaLabel,
+            statusDetail = statusDetail,
+            trackingCode = trackingCode,
+            pinAsPrimary = pinAsPrimary,
+        )
+        _snackbarMessage.value = if (existingId == null) {
+            "Tracking \"${saved.itemTitle}\" — widgets synced"
+        } else {
+            "Updated \"${saved.itemTitle}\" — widgets synced"
+        }
+    }
+
+    fun togglePinDelivery(deliveryId: String) {
+        LumioDeliveryCoordinator.togglePinDelivery(appContext, deliveryId)
+    }
+
+    fun advanceDeliveryStage(deliveryId: String) {
+        LumioDeliveryCoordinator.advanceDeliveryStage(appContext, deliveryId)
+    }
+
+    fun deleteDelivery(deliveryId: String) {
+        LumioDeliveryCoordinator.deleteDelivery(appContext, deliveryId)
+        _snackbarMessage.value = "Removed delivery from widgets"
+    }
+
+    fun clearDeliveredOrders() {
+        LumioDeliveryCoordinator.clearDelivered(appContext)
+        _snackbarMessage.value = "Cleared delivered orders"
     }
 
     fun clearSnackbar() {

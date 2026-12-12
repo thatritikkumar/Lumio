@@ -54,9 +54,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.DeliveryStage
+import com.example.model.DeliverySyncState
 import com.example.model.DeviceTelemetryState
 import com.example.model.LumioImageUrls
 import com.example.model.MusicPlaybackState
+import com.example.model.TrackedDelivery
 import com.example.model.WidgetAccent
 import com.example.model.WidgetSize
 import com.example.ui.components.LumioNetworkImage
@@ -645,6 +648,9 @@ fun TrackHubWidget(
     accent: WidgetAccent,
     isGlass: Boolean,
     cornerRadius: Dp,
+    deliveryState: DeliverySyncState = DeliverySyncState(),
+    onOpenNotificationAccess: () -> Unit = {},
+    onManageDeliveries: () -> Unit = {},
     onCardClick: (() -> Unit)?,
 ) {
     val accentText = accent.resolveTextColor(palette.isDarkSurface)
@@ -653,6 +659,19 @@ fun TrackHubWidget(
     val blueBg = AccentBlue.copy(alpha = 0.16f)
     val amberText = if (palette.isDarkSurface) AccentAmberLight else AccentAmberDarkText
     val amberBg = Color(0xFFF59E0B).copy(alpha = 0.16f)
+
+    fun badgeColorsFor(stage: DeliveryStage): Pair<Color, Color> = when (stage) {
+        DeliveryStage.OUT_FOR_DELIVERY -> accentPillBg to accentText
+        DeliveryStage.IN_TRANSIT, DeliveryStage.SHIPPED -> blueBg to blueText
+        DeliveryStage.ORDERED -> amberBg to amberText
+        DeliveryStage.DELIVERED -> Color.Transparent to palette.textSecondary
+    }
+
+    val deliveries = deliveryState.deliveries
+    val activeCount = deliveryState.activeCount
+    val totalCount = deliveryState.totalCount
+    val topOrder = deliveryState.primaryDelivery
+    val syncGranted = deliveryState.notificationAccessGranted
 
     when (size) {
         WidgetSize.SIZE_2X2 -> {
@@ -675,19 +694,78 @@ fun TrackHubWidget(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("TRACK HUB", fontFamily = MonoFontFamily, fontSize = 10.sp, color = palette.textSubtle)
-                        WidgetBadgePill("3", accentPillBg, accentText)
+                        WidgetBadgePill(
+                            text = if (totalCount > 0) "$activeCount" else if (syncGranted) "Live" else "Off",
+                            bgColor = accentPillBg,
+                            textColor = accentText,
+                        )
                     }
-                    Column {
-                        Text("Active", fontFamily = DisplayFontFamily, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        WidgetInnerBox(palette = palette, cornerRadius = 12.dp, modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(8.dp)) {
-                                Text("OUT TODAY", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = accentText)
-                                Text("Keychron Q1 Pro", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (topOrder == null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "No Parcels",
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary,
+                            )
+                            Text(
+                                text = if (syncGranted) "Listening for apps" else "Connect or add",
+                                fontSize = 11.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        WidgetBadgePill(
+                            text = if (syncGranted) "+ Add Order" else "Connect Apps",
+                            bgColor = accentPillBg,
+                            textColor = accentText,
+                            modifier = Modifier
+                                .clickable {
+                                    if (syncGranted) onManageDeliveries() else onOpenNotificationAccess()
+                                }
+                                .testTag("track_hub_empty_cta_2x2"),
+                        )
+                    } else {
+                        Column {
+                            Text(
+                                text = topOrder.carrierOrApp,
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(modifier = Modifier.height(5.dp))
+                            WidgetInnerBox(palette = palette, cornerRadius = 12.dp, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(8.dp)) {
+                                    Text(
+                                        text = topOrder.stage.shortLabel.uppercase(),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = badgeColorsFor(topOrder.stage).second,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = topOrder.itemTitle,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
+                        Text(
+                            text = "$activeCount Active · $totalCount Total",
+                            fontSize = 10.5.sp,
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                        )
                     }
-                    Text("3 Active · 4 Parcels", fontSize = 10.5.sp, color = palette.textSecondary)
                 }
             }
         }
@@ -706,11 +784,94 @@ fun TrackHubWidget(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("TRACK HUB · 4 PARCELS", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
-                        WidgetBadgePill("3 Active", accentPillBg, accentText)
+                        Text(
+                            text = if (totalCount > 0) "TRACK HUB · $totalCount ORDERS" else "TRACK HUB · LIVE SYNC",
+                            fontFamily = MonoFontFamily,
+                            fontSize = 10.5.sp,
+                            color = palette.textSubtle,
+                        )
+                        WidgetBadgePill(
+                            text = when {
+                                totalCount > 0 -> "$activeCount Active"
+                                syncGranted -> "Listening"
+                                else -> "Sync Apps"
+                            },
+                            bgColor = accentPillBg,
+                            textColor = accentText,
+                            modifier = if (!syncGranted) {
+                                Modifier
+                                    .clickable { onOpenNotificationAccess() }
+                                    .testTag("track_hub_sync_pill_4x2")
+                            } else {
+                                Modifier
+                            },
+                        )
                     }
-                    ShipmentRow(palette, "Keychron Q1 Pro", null, "Out for delivery", accentPillBg, accentText)
-                    ShipmentRow(palette, "Sony WH-1000XM5", null, "In transit", blueBg, blueText)
+                    if (deliveries.isEmpty()) {
+                        WidgetInnerBox(palette = palette, cornerRadius = 14.dp, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = "No active deliveries yet",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.5.sp),
+                                        color = palette.textPrimary,
+                                    )
+                                    Text(
+                                        text = if (syncGranted) {
+                                            "Auto-syncing shopping, courier & food apps"
+                                        } else {
+                                            "Connect Notification Access or add manually"
+                                        },
+                                        fontSize = 11.sp,
+                                        color = palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (!syncGranted) {
+                                        WidgetBadgePill(
+                                            text = "Connect",
+                                            bgColor = accentPillBg,
+                                            textColor = accentText,
+                                            modifier = Modifier
+                                                .clickable { onOpenNotificationAccess() }
+                                                .testTag("track_hub_connect_4x2"),
+                                        )
+                                    }
+                                    WidgetBadgePill(
+                                        text = "+ Add",
+                                        bgColor = palette.pillBackground,
+                                        textColor = palette.textPrimary,
+                                        modifier = Modifier
+                                            .clickable { onManageDeliveries() }
+                                            .testTag("track_hub_add_4x2"),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        deliveries.take(2).forEach { order ->
+                            val (bg, fg) = badgeColorsFor(order.stage)
+                            ShipmentRow(
+                                palette = palette,
+                                title = order.itemTitle,
+                                subtitle = "${order.carrierOrApp} · ${order.etaLabel}",
+                                status = order.stage.displayLabel,
+                                badgeBg = bg,
+                                badgeText = fg,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -721,7 +882,9 @@ fun TrackHubWidget(
                 cornerRadius = cornerRadius,
                 isGlass = isGlass,
                 onClick = onCardClick,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 264.dp),
             ) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -730,15 +893,92 @@ fun TrackHubWidget(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {
-                            Text("TRACK HUB · 4 PARCELS", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
-                            Text("Active Shipments", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
+                            Text(
+                                text = if (totalCount > 0) "TRACK HUB · $totalCount ORDERS" else "TRACK HUB · ALL APPS",
+                                fontFamily = MonoFontFamily,
+                                fontSize = 10.5.sp,
+                                color = palette.textSubtle,
+                            )
+                            Text(
+                                text = "Active Shipments",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = palette.textPrimary,
+                            )
                         }
-                        WidgetBadgePill("3 Active", accentPillBg, accentText)
+                        WidgetBadgePill(
+                            text = when {
+                                totalCount > 0 -> "$activeCount Active"
+                                syncGranted -> "Auto-Sync On"
+                                else -> "Sync Apps"
+                            },
+                            bgColor = accentPillBg,
+                            textColor = accentText,
+                            modifier = if (!syncGranted) {
+                                Modifier
+                                    .clickable { onOpenNotificationAccess() }
+                                    .testTag("track_hub_sync_pill_4x4")
+                            } else {
+                                Modifier
+                            },
+                        )
                     }
-                    ShipmentRow(palette, "Keychron Q1 Pro", "DHL Express · Today 2–4 PM", "Out for delivery", accentPillBg, accentText)
-                    ShipmentRow(palette, "Sony WH-1000XM5", "FedEx · Arrives Dec 13", "In transit", blueBg, blueText)
-                    ShipmentRow(palette, "Wool Desk Mat", "UPS · Awaiting pickup", "Label created", amberBg, amberText)
-                    ShipmentRow(palette, "USB-C Hub", "Front Porch · Dec 10", "✓ Delivered", Color.Transparent, palette.textSecondary)
+                    if (deliveries.isEmpty()) {
+                        WidgetInnerBox(palette = palette, cornerRadius = 16.dp, modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 22.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = "No deliveries detected yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary,
+                                )
+                                Text(
+                                    text = if (syncGranted) {
+                                        "Orders from Amazon, Flipkart, FedEx, DHL, Swiggy, Uber Eats & any other app will appear here automatically."
+                                    } else {
+                                        "Enable Notification Access to track deliveries from any shopping, courier, or food app — or add one manually."
+                                    },
+                                    fontSize = 12.sp,
+                                    color = palette.textSecondary,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (!syncGranted) {
+                                        WidgetBadgePill(
+                                            text = "Connect Apps",
+                                            bgColor = accentPillBg,
+                                            textColor = accentText,
+                                            modifier = Modifier
+                                                .clickable { onOpenNotificationAccess() }
+                                                .testTag("track_hub_connect_4x4"),
+                                        )
+                                    }
+                                    WidgetBadgePill(
+                                        text = "+ Add Delivery",
+                                        bgColor = palette.pillBackground,
+                                        textColor = palette.textPrimary,
+                                        modifier = Modifier
+                                            .clickable { onManageDeliveries() }
+                                            .testTag("track_hub_add_4x4"),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        deliveries.take(4).forEach { order ->
+                            val (bg, fg) = badgeColorsFor(order.stage)
+                            ShipmentRow(
+                                palette = palette,
+                                title = order.itemTitle,
+                                subtitle = "${order.carrierOrApp} · ${order.etaLabel}",
+                                status = if (order.stage == DeliveryStage.DELIVERED) "✓ Delivered" else order.stage.displayLabel,
+                                badgeBg = bg,
+                                badgeText = fg,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -785,11 +1025,50 @@ fun DeliveryWidget(
     accent: WidgetAccent,
     isGlass: Boolean,
     cornerRadius: Dp,
+    deliveryState: DeliverySyncState = DeliverySyncState(),
+    onOpenNotificationAccess: () -> Unit = {},
+    onManageDeliveries: () -> Unit = {},
     onCardClick: (() -> Unit)?,
 ) {
     val accentPrimary = accent.resolvePrimaryColor(palette.isDarkSurface)
     val accentText = accent.resolveTextColor(palette.isDarkSurface)
     val accentPillBg = accent.resolvePillBg()
+
+    val primary: TrackedDelivery? = deliveryState.primaryDelivery
+    val syncGranted = deliveryState.notificationAccessGranted
+    val progressFrac = ((primary?.progressPercent ?: 0) / 100f).coerceIn(0f, 1f)
+    val pctLabel = "${primary?.progressPercent ?: 0}%"
+    val stepIdx = primary?.stage?.stepIndex ?: -1
+
+    @Composable
+    fun StepperRow() {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                text = "${if (stepIdx >= 0) "●" else "○"} Ordered",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (stepIdx >= 0) accentText else palette.textSubtle,
+            )
+            Text(
+                text = "${if (stepIdx >= 1) "●" else "○"} Shipped",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (stepIdx >= 1) accentText else palette.textSubtle,
+            )
+            Text(
+                text = "${if (stepIdx >= 2) "●" else "○"} Out",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (stepIdx >= 2) accentText else palette.textSubtle,
+            )
+            Text(
+                text = "${if (stepIdx >= 3) "●" else "○"} Delivered",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (stepIdx >= 3) accentText else palette.textSubtle,
+            )
+        }
+    }
 
     when (size) {
         WidgetSize.SIZE_2X2 -> {
@@ -801,17 +1080,69 @@ fun DeliveryWidget(
                 modifier = Modifier.size(168.dp),
             ) {
                 Column(modifier = Modifier.fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("DHL", fontFamily = MonoFontFamily, fontSize = 10.sp, color = palette.textSubtle)
-                        WidgetBadgePill("75%", accentPillBg, accentText)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = (primary?.carrierOrApp ?: "DELIVERY").uppercase().take(10),
+                            fontFamily = MonoFontFamily,
+                            fontSize = 10.sp,
+                            color = palette.textSubtle,
+                            maxLines = 1,
+                        )
+                        WidgetBadgePill(
+                            text = if (primary != null) pctLabel else if (syncGranted) "Live" else "Sync",
+                            bgColor = accentPillBg,
+                            textColor = accentText,
+                        )
                     }
-                    Column {
-                        Text("Today", fontFamily = DisplayFontFamily, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = accentText)
-                        Text("Aether Monitor", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Arriving 2–4 PM", fontSize = 10.5.sp, color = palette.textSecondary)
-                    }
-                    Box(modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(palette.trackBackground)) {
-                        Box(modifier = Modifier.fillMaxWidth(0.75f).fillMaxHeight().clip(CircleShape).background(accentPrimary))
+                    if (primary == null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Ready", fontFamily = DisplayFontFamily, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = accentText)
+                            Text("No active order", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1)
+                            Text(
+                                text = if (syncGranted) "Listening to apps" else "Tap to connect",
+                                fontSize = 10.5.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                            )
+                        }
+                        WidgetBadgePill(
+                            text = if (syncGranted) "+ Add Order" else "Connect Apps",
+                            bgColor = accentPillBg,
+                            textColor = accentText,
+                            modifier = Modifier
+                                .clickable { if (syncGranted) onManageDeliveries() else onOpenNotificationAccess() }
+                                .testTag("delivery_empty_cta_2x2"),
+                        )
+                    } else {
+                        Column {
+                            Text(
+                                text = primary.etaLabel,
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = accentText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = primary.itemTitle,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = primary.statusDetail.ifBlank { primary.stage.displayLabel },
+                                fontSize = 10.5.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Box(modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(palette.trackBackground)) {
+                            Box(modifier = Modifier.fillMaxWidth(progressFrac.coerceAtLeast(0.06f)).fillMaxHeight().clip(CircleShape).background(accentPrimary))
+                        }
                     }
                 }
             }
@@ -827,23 +1158,95 @@ fun DeliveryWidget(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("DHL EXPRESS · 4×2", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
-                        WidgetBadgePill("Out for delivery", accentPillBg, accentText)
+                        Text(
+                            text = if (primary != null) "${primary.carrierOrApp.uppercase()} · 4×2" else "DELIVERY · LIVE SYNC",
+                            fontFamily = MonoFontFamily,
+                            fontSize = 10.5.sp,
+                            color = palette.textSubtle,
+                            maxLines = 1,
+                        )
+                        WidgetBadgePill(
+                            text = when {
+                                primary != null -> primary.stage.displayLabel
+                                syncGranted -> "Listening"
+                                else -> "Sync Apps"
+                            },
+                            bgColor = accentPillBg,
+                            textColor = accentText,
+                            modifier = if (primary == null && !syncGranted) {
+                                Modifier
+                                    .clickable { onOpenNotificationAccess() }
+                                    .testTag("delivery_sync_pill_4x2")
+                            } else {
+                                Modifier
+                            },
+                        )
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Today", fontFamily = DisplayFontFamily, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = accentText)
-                            Text("Aether Studio Monitor", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                    if (primary == null) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("No Active Delivery", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                                Text(
+                                    text = if (syncGranted) {
+                                        "Auto-tracks orders from shopping, courier & food apps"
+                                    } else {
+                                        "Allow Notification Access or add an order manually"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    color = palette.textSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            CircularProgressRing(progress = 0f, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 48.dp) {
+                                Text("0%", fontFamily = MonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.textSubtle)
+                            }
                         }
-                        CircularProgressRing(progress = 0.75f, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 48.dp) {
-                            Text("75%", fontFamily = MonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (!syncGranted) {
+                                WidgetBadgePill(
+                                    text = "Connect Apps",
+                                    bgColor = accentPillBg,
+                                    textColor = accentText,
+                                    modifier = Modifier
+                                        .clickable { onOpenNotificationAccess() }
+                                        .testTag("delivery_connect_4x2"),
+                                )
+                            }
+                            WidgetBadgePill(
+                                text = "+ Add Order",
+                                bgColor = palette.pillBackground,
+                                textColor = palette.textPrimary,
+                                modifier = Modifier
+                                    .clickable { onManageDeliveries() }
+                                    .testTag("delivery_add_4x2"),
+                            )
                         }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("● Ordered", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentText)
-                        Text("● Shipped", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentText)
-                        Text("● Out", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentText)
-                        Text("○ Delivered", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = palette.textSubtle)
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = primary.etaLabel,
+                                    fontFamily = DisplayFontFamily,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = primary.itemTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            CircularProgressRing(progress = progressFrac, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 48.dp) {
+                                Text(pctLabel, fontFamily = MonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                            }
+                        }
+                        StepperRow()
                     }
                 }
             }
@@ -867,39 +1270,140 @@ fun DeliveryWidget(
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("DHL EXPRESS · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
-                        WidgetBadgePill("Out for delivery", accentPillBg, accentText)
+                        Text(
+                            text = if (primary != null) "${primary.carrierOrApp.uppercase()} · 4×4" else "DELIVERY · ALL APPS",
+                            fontFamily = MonoFontFamily,
+                            fontSize = 10.5.sp,
+                            color = palette.textSubtle,
+                        )
+                        WidgetBadgePill(
+                            text = when {
+                                primary != null -> primary.stage.displayLabel
+                                syncGranted -> "Auto-Sync On"
+                                else -> "Sync Apps"
+                            },
+                            bgColor = accentPillBg,
+                            textColor = accentText,
+                            modifier = if (primary == null && !syncGranted) {
+                                Modifier
+                                    .clickable { onOpenNotificationAccess() }
+                                    .testTag("delivery_sync_pill_4x4")
+                            } else {
+                                Modifier
+                            },
+                        )
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Today", fontFamily = DisplayFontFamily, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = accentText)
-                            Text("Aether Studio Monitor", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-                            Text("Arriving 2:00 – 4:00 PM · Front Door", fontSize = 12.sp, color = palette.textSecondary)
-                        }
-                        CircularProgressRing(progress = 0.75f, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 60.dp, strokeWidth = 5.dp) {
-                            Text("75%", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                        }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.trackBackground)) {
-                            Box(modifier = Modifier.fillMaxWidth(0.75f).fillMaxHeight().clip(CircleShape).background(accentPrimary))
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("● Ordered", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentText)
-                            Text("● Shipped", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentText)
-                            Text("● Out", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentText)
-                            Text("○ Delivered", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = palette.textSubtle)
-                        }
-                    }
-                    WidgetInnerBox(palette = palette, cornerRadius = 16.dp, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Courier Hub · Seoul", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
-                                Text("08:40", fontFamily = MonoFontFamily, fontSize = 11.sp, color = palette.textSubtle)
+                    if (primary == null) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Ready to Track", fontFamily = DisplayFontFamily, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = accentText)
+                                Text("No Active Delivery", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                                Text(
+                                    text = if (syncGranted) {
+                                        "Waiting for order notifications from your apps"
+                                    } else {
+                                        "Connect Notification Access to sync deliveries from any app"
+                                    },
+                                    fontSize = 12.sp,
+                                    color = palette.textSecondary,
+                                )
                             }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Out for delivery", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accentText)
-                                Text("11:15", fontFamily = MonoFontFamily, fontSize = 11.sp, color = palette.textSubtle)
+                            CircularProgressRing(progress = 0f, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 58.dp, strokeWidth = 5.dp) {
+                                Text("0%", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textSubtle)
+                            }
+                        }
+                        StepperRow()
+                        WidgetInnerBox(palette = palette, cornerRadius = 16.dp, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (!syncGranted) {
+                                    WidgetBadgePill(
+                                        text = "Connect Apps",
+                                        bgColor = accentPillBg,
+                                        textColor = accentText,
+                                        modifier = Modifier
+                                            .clickable { onOpenNotificationAccess() }
+                                            .testTag("delivery_connect_4x4"),
+                                    )
+                                }
+                                WidgetBadgePill(
+                                    text = "+ Add Delivery",
+                                    bgColor = palette.pillBackground,
+                                    textColor = palette.textPrimary,
+                                    modifier = Modifier
+                                        .clickable { onManageDeliveries() }
+                                        .testTag("delivery_add_4x4"),
+                                )
+                            }
+                        }
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = primary.etaLabel,
+                                    fontFamily = DisplayFontFamily,
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = primary.itemTitle,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = primary.statusDetail.ifBlank { primary.stage.displayLabel } +
+                                        if (primary.trackingCode.isNotBlank()) " · #${primary.trackingCode}" else "",
+                                    fontSize = 12.sp,
+                                    color = palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            CircularProgressRing(progress = progressFrac, accentColor = accentPrimary, trackColor = palette.trackBackground, size = 60.dp, strokeWidth = 5.dp) {
+                                Text(pctLabel, fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.trackBackground)) {
+                                Box(modifier = Modifier.fillMaxWidth(progressFrac.coerceAtLeast(0.06f)).fillMaxHeight().clip(CircleShape).background(accentPrimary))
+                            }
+                            StepperRow()
+                        }
+                        WidgetInnerBox(palette = palette, cornerRadius = 16.dp, modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val recent = primary.events.takeLast(2).ifEmpty {
+                                    listOf(com.example.model.DeliveryTimelineEvent(primary.stage.displayLabel, "Live"))
+                                }
+                                recent.forEachIndexed { idx, ev ->
+                                    val isLatest = idx == recent.lastIndex
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(
+                                            text = ev.label,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isLatest) accentText else palette.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        )
+                                        Text(
+                                            text = ev.timeLabel,
+                                            fontFamily = MonoFontFamily,
+                                            fontSize = 11.sp,
+                                            color = palette.textSubtle,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

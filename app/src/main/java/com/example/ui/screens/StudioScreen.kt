@@ -99,6 +99,9 @@ fun StudioScreen(
     onToggleMusicShuffle: () -> Unit = {},
     onToggleChecklistItem: (Int) -> Unit,
     onToggleHabitDay: (Int) -> Unit,
+    onOpenNotificationAccess: () -> Unit = {},
+    onManageDeliveries: () -> Unit = {},
+    onManageNotes: () -> Unit = {},
     onPinToHome: () -> Unit,
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -366,6 +369,8 @@ fun StudioScreen(
                                     musicState = uiState.musicState,
                                     checklistItems = uiState.checklistItems,
                                     habitDays = uiState.habitDaysCompleted,
+                                    deliveryState = uiState.deliveryState,
+                                    notesState = uiState.notesState,
                                     cornerRadius = 24.dp,
                                     opacityFraction = 1f,
                                     customTitle = draft.customTitle,
@@ -376,6 +381,9 @@ fun StudioScreen(
                                     onToggleMusicShuffle = onToggleMusicShuffle,
                                     onToggleChecklistItem = onToggleChecklistItem,
                                     onToggleHabitDay = onToggleHabitDay,
+                                    onOpenNotificationAccess = onOpenNotificationAccess,
+                                    onManageDeliveries = onManageDeliveries,
+                                    onManageNotes = onManageNotes,
                                 )
                             }
                         }

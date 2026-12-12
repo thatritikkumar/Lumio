@@ -681,42 +681,85 @@ fun NotesWidget(
     palette: WidgetSurfacePalette,
     isGlass: Boolean,
     cornerRadius: Dp,
-    items: List<ChecklistItemState>,
+    notesState: com.example.model.NotesSyncState,
     onToggleItem: (Int) -> Unit,
+    onOpenNotificationAccess: () -> Unit = {},
+    onManageNotes: () -> Unit = {},
     onCardClick: (() -> Unit)?,
 ) {
     val amberText = if (palette.isDarkSurface) AccentAmberLight else AccentAmberDarkText
     val amberBg = Color(0xFFF59E0B).copy(alpha = 0.16f)
     val amberBar = Color(0xFFF59E0B)
-    val doneCount = items.count { it.isDone }
-    val totalCount = items.size.coerceAtLeast(1)
-    val pct = (doneCount * 100) / totalCount
+    val items = notesState.items
+    val doneCount = notesState.doneCount
+    val totalCount = notesState.totalCount
+    val pct = if (totalCount > 0) (doneCount * 100) / totalCount else 0
+    val title = notesState.listTitle.ifBlank { "My Checklist" }
+    val syncActive = notesState.notificationAccessGranted || notesState.hasLinkedFile
+    val subtitle = when {
+        notesState.listSubtitle.isNotBlank() -> notesState.listSubtitle
+        notesState.hasLinkedFile -> "Synced · ${notesState.linkedFileName}"
+        notesState.notificationAccessGranted -> "Auto-syncing Notes & Tasks"
+        else -> "Connect Notes or add tasks"
+    }
 
     when (size) {
         WidgetSize.SIZE_2X2 -> {
             LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.size(168.dp)) {
                 Column(modifier = Modifier.fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("NOTES", fontFamily = MonoFontFamily, fontSize = 10.sp, color = palette.textSubtle)
-                        WidgetBadgePill("$doneCount/$totalCount", amberBg, amberText)
+                        WidgetBadgePill(
+                            text = if (totalCount > 0) "$doneCount/$totalCount" else if (syncActive) "Sync" else "Off",
+                            bgColor = amberBg,
+                            textColor = amberText,
+                        )
                     }
-                    Column {
-                        Text("Quick Checklist", fontFamily = DisplayFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.trackBackground)) {
-                            Box(modifier = Modifier.fillMaxWidth(doneCount.toFloat() / totalCount).fillMaxHeight().clip(CircleShape).background(amberBar))
-                        }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        items.take(2).forEach { item ->
+                    if (items.isEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("No Tasks", fontFamily = DisplayFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                             Text(
-                                text = "${if (item.isDone) "✓" else "○"} ${item.text}",
+                                text = if (syncActive) "Share or add tasks" else "Sync Notes apps",
                                 fontSize = 10.5.sp,
-                                fontWeight = if (item.isDone) FontWeight.Medium else FontWeight.Normal,
-                                color = if (item.isDone) palette.textPrimary else palette.textSecondary,
+                                color = palette.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(amberBg)
+                                .clickable(onClick = if (syncActive) onManageNotes else onOpenNotificationAccess)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = if (syncActive) "+ Add Task" else "Connect",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = amberText,
+                            )
+                        }
+                    } else {
+                        Column {
+                            Text(title, fontFamily = DisplayFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.trackBackground)) {
+                                Box(modifier = Modifier.fillMaxWidth(notesState.progressFraction).fillMaxHeight().clip(CircleShape).background(amberBar))
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            items.take(2).forEach { item ->
+                                Text(
+                                    text = "${if (item.isDone) "✓" else "○"} ${item.text}",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (item.isDone) FontWeight.Normal else FontWeight.Medium,
+                                    color = if (item.isDone) palette.textSubtle else palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.clickable { onToggleItem(item.id) },
+                                )
+                            }
                         }
                     }
                 }
@@ -726,16 +769,62 @@ fun NotesWidget(
         WidgetSize.SIZE_4X2 -> {
             LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("STUDIO NOTES · 4×2", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
-                        WidgetBadgePill("$doneCount / $totalCount Done", amberBg, amberText)
-                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Quick Checklist", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                        Text("$pct%", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = amberText)
+                        Text(
+                            text = if (totalCount > 0) "NOTES · $doneCount/$totalCount DONE" else "NOTES · LIVE SYNC",
+                            fontFamily = MonoFontFamily,
+                            fontSize = 10.5.sp,
+                            color = palette.textSubtle,
+                        )
+                        if (!syncActive) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(amberBg)
+                                    .clickable(onClick = onOpenNotificationAccess)
+                                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                            ) {
+                                Text("Sync Notes", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = amberText)
+                            }
+                        } else {
+                            WidgetBadgePill(if (totalCount > 0) "$pct%" else "Synced", amberBg, amberText)
+                        }
                     }
-                    items.firstOrNull()?.let { first ->
-                        ChecklistTileRow(palette, first, amberBar, amberText) { onToggleItem(first.id) }
+                    if (items.isEmpty()) {
+                        WidgetInnerBox(palette = palette, cornerRadius = 14.dp, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text("No tasks yet", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                                    Text(
+                                        text = if (syncActive) "Add tasks or Share from your Notes app" else "Connect Notes apps or add a task",
+                                        fontSize = 11.sp,
+                                        color = palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(amberBg)
+                                        .clickable(onClick = onManageNotes)
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                ) {
+                                    Text("+ Add", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = amberText)
+                                }
+                            }
+                        }
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, style = MaterialTheme.typography.titleMedium, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                            Text("$pct%", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = amberText)
+                        }
+                        val featured = items.firstOrNull { !it.isDone } ?: items.first()
+                        ChecklistTileRow(palette, featured, amberBar, amberText) { onToggleItem(featured.id) }
                     }
                 }
             }
@@ -744,23 +833,78 @@ fun NotesWidget(
         WidgetSize.SIZE_4X4 -> {
             LumioWidgetCardContainer(palette = palette, cornerRadius = cornerRadius, isGlass = isGlass, onClick = onCardClick, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("STUDIO NOTES · 4×4", fontFamily = MonoFontFamily, fontSize = 10.5.sp, color = palette.textSubtle)
-                        WidgetBadgePill("$doneCount / $totalCount Done", amberBg, amberText)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (totalCount > 0) "NOTES · $doneCount/$totalCount DONE" else "NOTES · LIVE SYNC",
+                            fontFamily = MonoFontFamily,
+                            fontSize = 10.5.sp,
+                            color = palette.textSubtle,
+                        )
+                        if (!syncActive) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(amberBg)
+                                    .clickable(onClick = onOpenNotificationAccess)
+                                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                            ) {
+                                Text("Sync Notes", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = amberText)
+                            }
+                        } else {
+                            WidgetBadgePill(if (totalCount > 0) "$doneCount / $totalCount Done" else "Synced", amberBg, amberText)
+                        }
                     }
                     Column {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Quick Checklist", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
+                            Text(title, style = MaterialTheme.typography.titleLarge, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                             Text("$pct%", fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = amberText)
                         }
-                        Text("Today · Design Sprint", fontSize = 12.sp, color = palette.textSecondary)
+                        Text(subtitle, fontSize = 12.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(modifier = Modifier.height(8.dp))
                         Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.trackBackground)) {
-                            Box(modifier = Modifier.fillMaxWidth(doneCount.toFloat() / totalCount).fillMaxHeight().clip(CircleShape).background(amberBar))
+                            Box(modifier = Modifier.fillMaxWidth(notesState.progressFraction).fillMaxHeight().clip(CircleShape).background(amberBar))
                         }
                     }
-                    items.forEach { item ->
-                        ChecklistTileRow(palette, item, amberBar, amberText) { onToggleItem(item.id) }
+                    if (items.isEmpty()) {
+                        WidgetInnerBox(palette = palette, cornerRadius = 16.dp, modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text("No tasks synced yet", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                                Text(
+                                    text = "Connect Notes notifications, link a .md/.txt file, or use Share → Lumio from Google Keep, Samsung Notes, or any Notes app.",
+                                    fontSize = 11.5.sp,
+                                    color = palette.textSecondary,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (!notesState.notificationAccessGranted) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(amberBg)
+                                                .clickable(onClick = onOpenNotificationAccess)
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        ) {
+                                            Text("Connect Notes", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = amberText)
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(palette.trackBackground)
+                                            .clickable(onClick = onManageNotes)
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    ) {
+                                        Text("+ Add / Link File", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        items.take(4).forEach { item ->
+                            ChecklistTileRow(palette, item, amberBar, amberText) { onToggleItem(item.id) }
+                        }
                     }
                 }
             }
@@ -793,7 +937,14 @@ private fun ChecklistTileRow(
                     tint = if (item.isDone) amberBar else palette.textSubtle,
                     modifier = Modifier.size(16.dp),
                 )
-                Text(item.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = item.text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (item.isDone) palette.textSubtle else palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Text(
                 text = if (item.isDone) "Done" else "Open",

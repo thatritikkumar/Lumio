@@ -26,8 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -72,6 +74,8 @@ fun GalleryScreen(
     onPinWidget: (WidgetType, WidgetSize) -> Unit,
     onRequestLivePermissions: () -> Unit,
     onOpenMediaSyncSettings: () -> Unit = {},
+    onOpenDeliveryManager: () -> Unit = {},
+    onOpenNotesManager: () -> Unit = {},
 ) {
     val isDark = LocalIsDarkTheme.current
     val isGlassPreset = uiState.galleryPreset == WidgetSurfaceTheme.GLASS
@@ -344,7 +348,7 @@ fun GalleryScreen(
                     }
                 }
 
-                if (!uiState.musicState.mediaSyncPermissionGranted) {
+                if (!uiState.musicState.mediaSyncPermissionGranted || !uiState.deliveryState.notificationAccessGranted || !uiState.notesState.notificationAccessGranted) {
                     item(key = "media_sync_banner") {
                         Row(
                             modifier = Modifier
@@ -373,7 +377,7 @@ fun GalleryScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.MusicNote,
+                                        imageVector = Icons.Rounded.NotificationsActive,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp),
@@ -381,12 +385,12 @@ fun GalleryScreen(
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        text = "Sync Now Playing Audio",
+                                        text = "Live Audio, Delivery & Notes Sync",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        text = "Allow Notification Access to show live songs & controls from Spotify, YT Music & more",
+                                        text = "Allow Notification Access to auto-sync playing audio, deliveries, and Notes & Tasks apps",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -440,14 +444,62 @@ fun GalleryScreen(
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    text = "2×2 · 4×2 · 4×4",
-                                    fontFamily = MonoFontFamily,
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                if (widgetType == WidgetType.TRACK_HUB || widgetType == WidgetType.DELIVERY) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .clickable(onClick = onOpenDeliveryManager)
+                                            .testTag("gallery_manage_${widgetType.name.lowercase()}")
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.LocalShipping,
+                                            contentDescription = "Manage deliveries",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = "Manage",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                } else if (widgetType == WidgetType.NOTES) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .clickable(onClick = onOpenNotesManager)
+                                            .testTag("gallery_manage_notes")
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.EditNote,
+                                            contentDescription = "Manage notes and checklist",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = "Manage",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = "2×2 · 4×2 · 4×4",
+                                        fontFamily = MonoFontFamily,
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Row(
                                     modifier = Modifier
                                         .clip(CircleShape)
@@ -485,6 +537,8 @@ fun GalleryScreen(
                             musicState = uiState.musicState,
                             checklistItems = uiState.checklistItems,
                             habitDays = uiState.habitDaysCompleted,
+                            deliveryState = uiState.deliveryState,
+                            notesState = uiState.notesState,
                             onToggleMusicPlay = onToggleMusicPlay,
                             onToggleMusicFavorite = onToggleMusicFavorite,
                             onMusicPrevious = onMusicPrevious,
@@ -492,6 +546,9 @@ fun GalleryScreen(
                             onToggleMusicShuffle = onToggleMusicShuffle,
                             onToggleChecklistItem = onToggleChecklistItem,
                             onToggleHabitDay = onToggleHabitDay,
+                            onOpenNotificationAccess = onOpenMediaSyncSettings,
+                            onManageDeliveries = onOpenDeliveryManager,
+                            onManageNotes = onOpenNotesManager,
                             onCardClick = { onOpenWidgetInStudio(widgetType, WidgetSize.SIZE_2X2) },
                         )
                     }
@@ -507,6 +564,8 @@ fun GalleryScreen(
                             musicState = uiState.musicState,
                             checklistItems = uiState.checklistItems,
                             habitDays = uiState.habitDaysCompleted,
+                            deliveryState = uiState.deliveryState,
+                            notesState = uiState.notesState,
                             onToggleMusicPlay = onToggleMusicPlay,
                             onToggleMusicFavorite = onToggleMusicFavorite,
                             onMusicPrevious = onMusicPrevious,
@@ -514,6 +573,9 @@ fun GalleryScreen(
                             onToggleMusicShuffle = onToggleMusicShuffle,
                             onToggleChecklistItem = onToggleChecklistItem,
                             onToggleHabitDay = onToggleHabitDay,
+                            onOpenNotificationAccess = onOpenMediaSyncSettings,
+                            onManageDeliveries = onOpenDeliveryManager,
+                            onManageNotes = onOpenNotesManager,
                             onCardClick = { onOpenWidgetInStudio(widgetType, WidgetSize.SIZE_4X2) },
                         )
                     }
@@ -529,6 +591,8 @@ fun GalleryScreen(
                             musicState = uiState.musicState,
                             checklistItems = uiState.checklistItems,
                             habitDays = uiState.habitDaysCompleted,
+                            deliveryState = uiState.deliveryState,
+                            notesState = uiState.notesState,
                             onToggleMusicPlay = onToggleMusicPlay,
                             onToggleMusicFavorite = onToggleMusicFavorite,
                             onMusicPrevious = onMusicPrevious,
@@ -536,6 +600,9 @@ fun GalleryScreen(
                             onToggleMusicShuffle = onToggleMusicShuffle,
                             onToggleChecklistItem = onToggleChecklistItem,
                             onToggleHabitDay = onToggleHabitDay,
+                            onOpenNotificationAccess = onOpenMediaSyncSettings,
+                            onManageDeliveries = onOpenDeliveryManager,
+                            onManageNotes = onOpenNotesManager,
                             onCardClick = { onOpenWidgetInStudio(widgetType, WidgetSize.SIZE_4X4) },
                         )
                     }

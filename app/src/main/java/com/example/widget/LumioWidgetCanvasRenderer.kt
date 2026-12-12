@@ -11,10 +11,14 @@ import android.graphics.Shader
 import com.example.R
 import com.example.model.ChecklistItemState
 import com.example.model.DailyWeatherPoint
+import com.example.model.DeliveryStage
+import com.example.model.DeliverySyncState
+import com.example.model.DeliveryTimelineEvent
 import com.example.model.DeviceTelemetryState
 import com.example.model.HourlyWeatherPoint
 import com.example.model.LumioImageUrls
 import com.example.model.MusicPlaybackState
+import com.example.model.NotesSyncState
 import com.example.model.WidgetSize
 import com.example.model.WidgetType
 import com.example.model.WorldClockCity
@@ -43,6 +47,8 @@ internal object LumioWidgetCanvasRenderer {
         musicState: MusicPlaybackState,
         checklist: List<ChecklistItemState>,
         habitDays: List<Boolean>,
+        deliveryState: DeliverySyncState = DeliverySyncState(),
+        notesState: NotesSyncState = NotesSyncState(items = checklist),
         allowNetworkPhoto: Boolean,
         forPreview: Boolean,
         cellWidthDp: Int = 0,
@@ -111,9 +117,9 @@ internal object LumioWidgetCanvasRenderer {
             WidgetType.DAY_PLANNER -> drawDayPlanner(canvas, w, h, dp, config.size, palette, fonts, telemetry)
             WidgetType.FORECAST -> drawForecast(canvas, w, h, dp, config.size, palette, fonts, telemetry)
             WidgetType.HABIT -> drawHabit(canvas, w, h, dp, config.size, palette, fonts, habitDays)
-            WidgetType.NOTES -> drawNotes(canvas, w, h, dp, config.size, palette, fonts, checklist)
-            WidgetType.TRACK_HUB -> drawTrackHub(canvas, w, h, dp, config.size, palette, fonts)
-            WidgetType.DELIVERY -> drawDelivery(canvas, w, h, dp, config.size, palette, fonts)
+            WidgetType.NOTES -> drawNotes(canvas, w, h, dp, config.size, palette, fonts, notesState, forPreview)
+            WidgetType.TRACK_HUB -> drawTrackHub(canvas, w, h, dp, config.size, palette, fonts, deliveryState, forPreview)
+            WidgetType.DELIVERY -> drawDelivery(canvas, w, h, dp, config.size, palette, fonts, deliveryState, forPreview)
         }
         return bitmap
     }
@@ -860,148 +866,649 @@ internal object LumioWidgetCanvasRenderer {
     }
 
     // 12. Notes
-    private fun drawNotes(canvas: Canvas, w: Float, h: Float, dp: Float, size: WidgetSize, p: CanvasWidgetPalette, f: CanvasTypefaces, items: List<ChecklistItemState>) {
+    private fun drawNotes(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        dp: Float,
+        size: WidgetSize,
+        p: CanvasWidgetPalette,
+        f: CanvasTypefaces,
+        notesState: NotesSyncState,
+        forPreview: Boolean,
+    ) {
         LumioWidgetCanvasStyle.drawCardSurface(canvas, w, h, dp, p)
         val amberText = if (p.isDark) AMBER_LIGHT_TEXT else AMBER_DARK_TEXT
         val amberBg = Color.argb(42, 245, 158, 11)
-        val done = items.count { it.isDone }
-        val total = items.size.coerceAtLeast(1)
-        val pct = (done * 100) / total
+        val items = notesState.items
+        val done = notesState.doneCount
+        val total = notesState.totalCount
+        val pct = if (total > 0) (done * 100) / total else 0
+        val title = notesState.listTitle.ifBlank { "My Checklist" }
+        val syncActive = notesState.notificationAccessGranted || notesState.hasLinkedFile
+        val showNativeSyncPill = !forPreview && !syncActive && size != WidgetSize.SIZE_2X2
+        val subtitle = when {
+            notesState.listSubtitle.isNotBlank() -> notesState.listSubtitle
+            notesState.hasLinkedFile -> "Synced · ${notesState.linkedFileName}"
+            notesState.notificationAccessGranted -> "Auto-syncing Notes & Tasks"
+            else -> "Tap to edit or connect Notes"
+        }
 
         when (size) {
             WidgetSize.SIZE_2X2 -> {
                 val pad = 14f * dp
                 canvas.drawText("NOTES", pad, pad + 11f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10f * dp, f.mono))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, "$done/$total", w - pad, pad + 9f * dp, amberBg, amberText, dp, f.body)
-                canvas.drawText("Quick Checklist", pad, h * 0.44f, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 13.5f * dp, f.display, bold = true))
-                LumioWidgetCanvasStyle.drawProgressBar(canvas, RectF(pad, h * 0.51f, w - pad, h * 0.51f + 6f * dp), done.toFloat() / total, p.trackBg, AMBER)
-                items.take(2).forEachIndexed { idx, item ->
-                    val y = h - pad - (1 - idx) * 16f * dp
-                    LumioWidgetCanvasStyle.drawEllipsizedText(canvas, "${if (item.isDone) "✓" else "○"} ${item.text}", pad, y, w - pad * 2, LumioWidgetCanvasStyle.makeTextPaint(if (item.isDone) p.textPrimary else p.textSecondary, 10.5f * dp, f.body))
+                val pillText = if (total > 0) "$done/$total" else if (syncActive) "Sync" else "Off"
+                LumioWidgetCanvasStyle.drawPillBadge(canvas, pillText, w - pad, pad + 9f * dp, amberBg, amberText, dp, f.body)
+                if (items.isEmpty()) {
+                    canvas.drawText("No Tasks", pad, h * 0.48f, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 15f * dp, f.display, bold = true))
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        if (syncActive) "Share or add tasks" else "Tap to connect",
+                        pad,
+                        h * 0.48f + 18f * dp,
+                        w - pad * 2,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 11f * dp, f.body),
+                    )
+                    LumioWidgetCanvasStyle.drawPillBadge(
+                        canvas,
+                        if (syncActive) "+ Add Task" else "Connect",
+                        pad,
+                        h - pad - 8f * dp,
+                        amberBg,
+                        amberText,
+                        dp,
+                        f.body,
+                        alignRight = false,
+                    )
+                } else {
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        title,
+                        pad,
+                        h * 0.43f,
+                        w - pad * 2,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 13.5f * dp, f.display, bold = true),
+                    )
+                    LumioWidgetCanvasStyle.drawProgressBar(
+                        canvas,
+                        RectF(pad, h * 0.50f, w - pad, h * 0.50f + 6f * dp),
+                        notesState.progressFraction,
+                        p.trackBg,
+                        AMBER,
+                    )
+                    items.take(2).forEachIndexed { idx, item ->
+                        val y = h - pad - (1 - idx) * 16f * dp
+                        LumioWidgetCanvasStyle.drawEllipsizedText(
+                            canvas,
+                            "${if (item.isDone) "✓" else "○"} ${item.text}",
+                            pad,
+                            y,
+                            w - pad * 2,
+                            LumioWidgetCanvasStyle.makeTextPaint(if (item.isDone) p.textSubtle else p.textPrimary, 10.5f * dp, f.body),
+                        )
+                    }
                 }
             }
 
             WidgetSize.SIZE_4X2 -> {
                 val pad = 16f * dp
-                canvas.drawText("STUDIO NOTES · 4×2", pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, "$done / $total Done", w - pad, pad + 10f * dp, amberBg, amberText, dp, f.body)
-                canvas.drawText("Quick Checklist", pad, pad + 48f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 16f * dp, f.display, bold = true))
-                canvas.drawText("$pct%", w - pad, pad + 48f * dp, LumioWidgetCanvasStyle.makeTextPaint(amberText, 13f * dp, f.mono, bold = true, align = Paint.Align.RIGHT))
-                val first = items.firstOrNull { !it.isDone } ?: items.firstOrNull()
-                if (first != null) {
-                    drawEventRowBox(canvas, RectF(pad, h - pad - 44f * dp, w - pad, h - pad), "${if (first.isDone) "✓" else "○"}  ${first.text}", if (first.isDone) "Done" else "Open", p, f, dp, amberText)
+                canvas.drawText(
+                    if (total > 0) "NOTES · $done/$total DONE" else "NOTES · LIVE SYNC",
+                    pad,
+                    pad + 12f * dp,
+                    LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono),
+                )
+                if (!showNativeSyncPill) {
+                    LumioWidgetCanvasStyle.drawPillBadge(
+                        canvas,
+                        if (total > 0) "$pct%" else if (syncActive) "Synced" else "Sync Notes",
+                        w - pad,
+                        pad + 10f * dp,
+                        amberBg,
+                        amberText,
+                        dp,
+                        f.body,
+                    )
+                }
+                if (items.isEmpty()) {
+                    val emptyBox = RectF(pad, pad + 34f * dp, w - pad, h - pad)
+                    LumioWidgetCanvasStyle.drawInnerBox(canvas, emptyBox, 14f * dp, p, dp)
+                    canvas.drawText(
+                        "No tasks yet",
+                        emptyBox.left + 14f * dp,
+                        emptyBox.centerY() - 4f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 13.5f * dp, f.display, bold = true),
+                    )
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        if (syncActive) "Tap to add tasks or Share from your Notes app"
+                        else "Tap Sync Notes above or tap card to add & connect",
+                        emptyBox.left + 14f * dp,
+                        emptyBox.centerY() + 15f * dp,
+                        emptyBox.width() - 28f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 11f * dp, f.body),
+                    )
+                } else {
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        title,
+                        pad,
+                        pad + 48f * dp,
+                        w - pad * 2 - 48f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 16f * dp, f.display, bold = true),
+                    )
+                    canvas.drawText("$pct%", w - pad, pad + 48f * dp, LumioWidgetCanvasStyle.makeTextPaint(amberText, 13f * dp, f.mono, bold = true, align = Paint.Align.RIGHT))
+                    val featured = items.firstOrNull { !it.isDone } ?: items.first()
+                    drawEventRowBox(
+                        canvas,
+                        RectF(pad, h - pad - 44f * dp, w - pad, h - pad),
+                        "${if (featured.isDone) "✓" else "○"}  ${featured.text}",
+                        if (featured.isDone) "Done" else "Tap ✓",
+                        p,
+                        f,
+                        dp,
+                        if (featured.isDone) p.textSubtle else amberText,
+                    )
                 }
             }
 
             WidgetSize.SIZE_4X4 -> {
                 val pad = 18f * dp
-                canvas.drawText("STUDIO NOTES · 4×4", pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, "$done / $total Done", w - pad, pad + 10f * dp, amberBg, amberText, dp, f.body)
-                canvas.drawText("Quick Checklist", pad, pad + 42f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 21f * dp, f.display, bold = true))
+                canvas.drawText(
+                    if (total > 0) "NOTES · $done/$total DONE" else "NOTES · LIVE SYNC",
+                    pad,
+                    pad + 12f * dp,
+                    LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono),
+                )
+                if (!showNativeSyncPill) {
+                    LumioWidgetCanvasStyle.drawPillBadge(
+                        canvas,
+                        if (total > 0) "$done / $total Done" else if (syncActive) "Synced" else "Sync Notes",
+                        w - pad,
+                        pad + 10f * dp,
+                        amberBg,
+                        amberText,
+                        dp,
+                        f.body,
+                    )
+                }
+                LumioWidgetCanvasStyle.drawEllipsizedText(
+                    canvas,
+                    title,
+                    pad,
+                    pad + 42f * dp,
+                    w - pad * 2 - 52f * dp,
+                    LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 21f * dp, f.display, bold = true),
+                )
                 canvas.drawText("$pct%", w - pad, pad + 42f * dp, LumioWidgetCanvasStyle.makeTextPaint(amberText, 14f * dp, f.mono, bold = true, align = Paint.Align.RIGHT))
-                canvas.drawText("Today · Design Sprint", pad, pad + 59f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12f * dp, f.body))
-                LumioWidgetCanvasStyle.drawProgressBar(canvas, RectF(pad, pad + 72f * dp, w - pad, pad + 79f * dp), done.toFloat() / total, p.trackBg, AMBER)
+                LumioWidgetCanvasStyle.drawEllipsizedText(
+                    canvas,
+                    subtitle,
+                    pad,
+                    pad + 59f * dp,
+                    w - pad * 2,
+                    LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12f * dp, f.body),
+                )
+                LumioWidgetCanvasStyle.drawProgressBar(
+                    canvas,
+                    RectF(pad, pad + 72f * dp, w - pad, pad + 79f * dp),
+                    notesState.progressFraction,
+                    p.trackBg,
+                    AMBER,
+                )
 
                 val rowStart = pad + 94f * dp
-                val shown = items.take(4)
-                val rowH = (h - pad - rowStart - (shown.size - 1).coerceAtLeast(1) * 8f * dp) / shown.size.coerceAtLeast(1)
-                shown.forEachIndexed { idx, item ->
-                    val top = rowStart + idx * (rowH + 8f * dp)
-                    drawEventRowBox(canvas, RectF(pad, top, w - pad, top + rowH), "${if (item.isDone) "✓" else "○"}  ${item.text}", if (item.isDone) "Done" else "Open", p, f, dp, if (item.isDone) p.textSubtle else amberText)
+                if (items.isEmpty()) {
+                    val emptyBox = RectF(pad, rowStart, w - pad, h - pad)
+                    LumioWidgetCanvasStyle.drawInnerBox(canvas, emptyBox, 16f * dp, p, dp)
+                    canvas.drawText(
+                        "No tasks synced yet",
+                        emptyBox.left + 16f * dp,
+                        emptyBox.centerY() - 16f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 16f * dp, f.display, bold = true),
+                    )
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        "Connect Notes notifications, link a .md/.txt file,",
+                        emptyBox.left + 16f * dp,
+                        emptyBox.centerY() + 6f * dp,
+                        emptyBox.width() - 32f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 11.5f * dp, f.body),
+                    )
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        "or Share a checklist to Lumio from any Notes app.",
+                        emptyBox.left + 16f * dp,
+                        emptyBox.centerY() + 23f * dp,
+                        emptyBox.width() - 32f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 11.5f * dp, f.body),
+                    )
+                    LumioWidgetCanvasStyle.drawPillBadge(
+                        canvas,
+                        "+ Add or Connect",
+                        emptyBox.left + 16f * dp,
+                        emptyBox.bottom - 24f * dp,
+                        amberBg,
+                        amberText,
+                        dp,
+                        f.body,
+                        alignRight = false,
+                    )
+                } else {
+                    val shown = items.take(4)
+                    val gap = 8f * dp
+                    val totalGaps = (shown.size - 1).coerceAtLeast(0) * gap
+                    val rowH = ((h - pad - rowStart - totalGaps) / shown.size.coerceAtLeast(1)).coerceAtMost(56f * dp)
+                    shown.forEachIndexed { idx, item ->
+                        val top = rowStart + idx * (rowH + gap)
+                        drawEventRowBox(
+                            canvas,
+                            RectF(pad, top, w - pad, top + rowH),
+                            "${if (item.isDone) "✓" else "○"}  ${item.text}",
+                            if (item.isDone) "Done" else "Open",
+                            p,
+                            f,
+                            dp,
+                            if (item.isDone) p.textSubtle else amberText,
+                        )
+                    }
                 }
             }
         }
     }
 
     // 02. Track Hub
-    private fun drawTrackHub(canvas: Canvas, w: Float, h: Float, dp: Float, size: WidgetSize, p: CanvasWidgetPalette, f: CanvasTypefaces) {
+    private fun drawTrackHub(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        dp: Float,
+        size: WidgetSize,
+        p: CanvasWidgetPalette,
+        f: CanvasTypefaces,
+        deliveryState: DeliverySyncState,
+        forPreview: Boolean,
+    ) {
         LumioWidgetCanvasStyle.drawCardSurface(canvas, w, h, dp, p)
         val blueText = if (p.isDark) BLUE_LIGHT else BLUE
         val amberText = if (p.isDark) AMBER_LIGHT_TEXT else AMBER_DARK_TEXT
+        val deliveries = deliveryState.deliveries
+        val activeCount = deliveryState.activeCount
+        val totalCount = deliveryState.totalCount
+        val topOrder = deliveryState.primaryDelivery
+        val syncGranted = deliveryState.notificationAccessGranted
+        val showNativeSyncPill = !forPreview && !syncGranted && size != WidgetSize.SIZE_2X2
+
+        fun stageColor(stage: DeliveryStage): Int = when (stage) {
+            DeliveryStage.OUT_FOR_DELIVERY -> p.accentText
+            DeliveryStage.IN_TRANSIT, DeliveryStage.SHIPPED -> blueText
+            DeliveryStage.ORDERED -> amberText
+            DeliveryStage.DELIVERED -> p.textSecondary
+        }
+
         when (size) {
             WidgetSize.SIZE_2X2 -> {
                 val pad = 14f * dp
                 canvas.drawText("TRACK HUB", pad, pad + 11f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10f * dp, f.mono))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, "3", w - pad, pad + 9f * dp, p.accentPillBg, p.accentText, dp, f.body)
-                canvas.drawText("Active", pad, h * 0.42f, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 14f * dp, f.display, bold = true))
-                val box = RectF(pad, h * 0.48f, w - pad, h - pad - 24f * dp)
-                LumioWidgetCanvasStyle.drawInnerBox(canvas, box, 12f * dp, p, dp)
-                canvas.drawText("OUT TODAY", box.left + 8f * dp, box.top + 16f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 9.5f * dp, f.body, bold = true))
-                canvas.drawText("Keychron Q1 Pro", box.left + 8f * dp, box.top + 33f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 11.5f * dp, f.body, bold = true))
-                canvas.drawText("3 Active · 4 Parcels", pad, h - pad, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 10.5f * dp, f.body))
+                val pillText = if (totalCount > 0) "$activeCount" else if (syncGranted) "Live" else "Off"
+                LumioWidgetCanvasStyle.drawPillBadge(canvas, pillText, w - pad, pad + 9f * dp, p.accentPillBg, p.accentText, dp, f.body)
+                if (topOrder == null) {
+                    canvas.drawText("No Parcels", pad, h * 0.48f, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 15f * dp, f.display, bold = true))
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        if (syncGranted) "Listening for apps" else "Tap to connect apps",
+                        pad,
+                        h * 0.48f + 18f * dp,
+                        w - pad * 2,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 11f * dp, f.body),
+                    )
+                    LumioWidgetCanvasStyle.drawPillBadge(
+                        canvas,
+                        if (syncGranted) "+ Add Order" else "Connect Apps",
+                        pad,
+                        h - pad - 8f * dp,
+                        p.accentPillBg,
+                        p.accentText,
+                        dp,
+                        f.body,
+                        alignRight = false,
+                    )
+                } else {
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        topOrder.carrierOrApp,
+                        pad,
+                        h * 0.41f,
+                        w - pad * 2,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 13.5f * dp, f.display, bold = true),
+                    )
+                    val box = RectF(pad, h * 0.47f, w - pad, h - pad - 24f * dp)
+                    LumioWidgetCanvasStyle.drawInnerBox(canvas, box, 12f * dp, p, dp)
+                    canvas.drawText(
+                        topOrder.stage.shortLabel.uppercase(),
+                        box.left + 8f * dp,
+                        box.top + 16f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(stageColor(topOrder.stage), 9.5f * dp, f.body, bold = true),
+                    )
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        topOrder.itemTitle,
+                        box.left + 8f * dp,
+                        box.top + 33f * dp,
+                        box.width() - 16f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 11.5f * dp, f.body, bold = true),
+                    )
+                    canvas.drawText("$activeCount Active · $totalCount Total", pad, h - pad, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 10.5f * dp, f.body))
+                }
             }
 
             WidgetSize.SIZE_4X2 -> {
                 val pad = 16f * dp
-                canvas.drawText("TRACK HUB · 4 PARCELS", pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, "3 Active", w - pad, pad + 10f * dp, p.accentPillBg, p.accentText, dp, f.body)
-                drawEventRowBox(canvas, RectF(pad, pad + 32f * dp, w - pad, pad + 78f * dp), "Keychron Q1 Pro", "Out for delivery", p, f, dp, p.accentText)
-                drawEventRowBox(canvas, RectF(pad, h - pad - 46f * dp, w - pad, h - pad), "Sony WH-1000XM5", "In transit", p, f, dp, blueText)
+                canvas.drawText(
+                    if (totalCount > 0) "TRACK HUB · $totalCount ORDERS" else "TRACK HUB · LIVE SYNC",
+                    pad,
+                    pad + 12f * dp,
+                    LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono),
+                )
+                if (!showNativeSyncPill) {
+                    LumioWidgetCanvasStyle.drawPillBadge(
+                        canvas,
+                        if (totalCount > 0) "$activeCount Active" else if (syncGranted) "Listening" else "Sync Apps",
+                        w - pad,
+                        pad + 10f * dp,
+                        p.accentPillBg,
+                        p.accentText,
+                        dp,
+                        f.body,
+                    )
+                }
+                if (deliveries.isEmpty()) {
+                    val emptyBox = RectF(pad, pad + 34f * dp, w - pad, h - pad)
+                    LumioWidgetCanvasStyle.drawInnerBox(canvas, emptyBox, 14f * dp, p, dp)
+                    canvas.drawText(
+                        "No active deliveries yet",
+                        emptyBox.left + 14f * dp,
+                        emptyBox.centerY() - 4f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 13.5f * dp, f.display, bold = true),
+                    )
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        if (syncGranted) "Auto-syncing shopping, courier & food apps · Tap to add"
+                        else "Tap Sync Apps above or tap card to add a delivery",
+                        emptyBox.left + 14f * dp,
+                        emptyBox.centerY() + 15f * dp,
+                        emptyBox.width() - 28f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 11f * dp, f.body),
+                    )
+                } else {
+                    val first = deliveries[0]
+                    drawEventRowBox(
+                        canvas,
+                        RectF(pad, pad + 32f * dp, w - pad, pad + 78f * dp),
+                        first.itemTitle,
+                        first.stage.displayLabel,
+                        p,
+                        f,
+                        dp,
+                        stageColor(first.stage),
+                    )
+                    val second = deliveries.getOrNull(1)
+                    if (second != null) {
+                        drawEventRowBox(
+                            canvas,
+                            RectF(pad, h - pad - 46f * dp, w - pad, h - pad),
+                            second.itemTitle,
+                            second.stage.displayLabel,
+                            p,
+                            f,
+                            dp,
+                            stageColor(second.stage),
+                        )
+                    } else {
+                        drawEventRowBox(
+                            canvas,
+                            RectF(pad, h - pad - 46f * dp, w - pad, h - pad),
+                            "${first.carrierOrApp} · ${first.etaLabel}",
+                            "${first.progressPercent}%",
+                            p,
+                            f,
+                            dp,
+                            p.textSecondary,
+                        )
+                    }
+                }
             }
 
             WidgetSize.SIZE_4X4 -> {
                 val pad = 18f * dp
-                canvas.drawText("TRACK HUB · 4 PARCELS", pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
-                canvas.drawText("Active Shipments", pad, pad + 36f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 21f * dp, f.display, bold = true))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, "3 Active", w - pad, pad + 18f * dp, p.accentPillBg, p.accentText, dp, f.body)
-                val rows = listOf(
-                    Triple("Keychron Q1 Pro", "Out today", p.accentText),
-                    Triple("Sony WH-1000XM5", "In transit", blueText),
-                    Triple("Wool Desk Mat", "Label created", amberText),
-                    Triple("USB-C Hub", "✓ Delivered", p.textSecondary),
+                canvas.drawText(
+                    if (totalCount > 0) "TRACK HUB · $totalCount ORDERS" else "TRACK HUB · ALL APPS",
+                    pad,
+                    pad + 12f * dp,
+                    LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono),
                 )
-                val startY = pad + 56f * dp
-                val rowH = (h - pad - startY - 24f * dp) / 4f
-                rows.forEachIndexed { idx, (t, s, c) ->
-                    val top = startY + idx * (rowH + 8f * dp)
-                    drawEventRowBox(canvas, RectF(pad, top, w - pad, top + rowH), t, s, p, f, dp, c)
+                canvas.drawText("Active Shipments", pad, pad + 36f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 21f * dp, f.display, bold = true))
+                if (!showNativeSyncPill) {
+                    LumioWidgetCanvasStyle.drawPillBadge(
+                        canvas,
+                        if (totalCount > 0) "$activeCount Active" else if (syncGranted) "Auto-Sync On" else "Sync Apps",
+                        w - pad,
+                        pad + 18f * dp,
+                        p.accentPillBg,
+                        p.accentText,
+                        dp,
+                        f.body,
+                    )
+                }
+                if (deliveries.isEmpty()) {
+                    val box = RectF(pad, pad + 62f * dp, w - pad, h - pad)
+                    LumioWidgetCanvasStyle.drawInnerBox(canvas, box, 16f * dp, p, dp)
+                    canvas.drawText(
+                        "No deliveries detected yet",
+                        box.left + 16f * dp,
+                        box.top + 38f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 16f * dp, f.display, bold = true),
+                    )
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        if (syncGranted) "Listening for Amazon, FedEx, DHL, Swiggy, Uber Eats & more"
+                        else "Tap Sync Apps to track deliveries from any installed app",
+                        box.left + 16f * dp,
+                        box.top + 62f * dp,
+                        box.width() - 32f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12f * dp, f.body),
+                    )
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        "Or tap this widget anytime to add & manage deliveries",
+                        box.left + 16f * dp,
+                        box.top + 82f * dp,
+                        box.width() - 32f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 11.5f * dp, f.body),
+                    )
+                    LumioWidgetCanvasStyle.drawPillBadge(
+                        canvas,
+                        "+ Add Delivery",
+                        box.left + 16f * dp,
+                        box.bottom - 24f * dp,
+                        p.accentPillBg,
+                        p.accentText,
+                        dp,
+                        f.body,
+                        alignRight = false,
+                    )
+                } else {
+                    val shown = deliveries.take(4)
+                    val startY = pad + 56f * dp
+                    val rowH = ((h - pad - startY - 24f * dp) / 4f).coerceAtLeast(42f * dp)
+                    shown.forEachIndexed { idx, order ->
+                        val top = startY + idx * (rowH + 8f * dp)
+                        val label = if (order.stage == DeliveryStage.DELIVERED) "✓ Delivered" else order.stage.shortLabel
+                        drawEventRowBox(
+                            canvas,
+                            RectF(pad, top, w - pad, top + rowH),
+                            "${order.itemTitle} · ${order.carrierOrApp}",
+                            label,
+                            p,
+                            f,
+                            dp,
+                            stageColor(order.stage),
+                        )
+                    }
                 }
             }
         }
     }
 
     // 03. Delivery
-    private fun drawDelivery(canvas: Canvas, w: Float, h: Float, dp: Float, size: WidgetSize, p: CanvasWidgetPalette, f: CanvasTypefaces) {
+    private fun drawDelivery(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        dp: Float,
+        size: WidgetSize,
+        p: CanvasWidgetPalette,
+        f: CanvasTypefaces,
+        deliveryState: DeliverySyncState,
+        forPreview: Boolean,
+    ) {
         LumioWidgetCanvasStyle.drawCardSurface(canvas, w, h, dp, p)
+        val primary = deliveryState.primaryDelivery
+        val syncGranted = deliveryState.notificationAccessGranted
+        val showNativeSyncPill = !forPreview && !syncGranted && size != WidgetSize.SIZE_2X2
+        val progressFrac = ((primary?.progressPercent ?: 0) / 100f).coerceIn(0f, 1f)
+        val pctLabel = "${primary?.progressPercent ?: 0}%"
+        val stepIdx = primary?.stage?.stepIndex ?: -1
+
+        fun buildStepperText(wide: Boolean): String {
+            val gap = if (wide) "       " else "    "
+            val s0 = if (stepIdx >= 0) "●" else "○"
+            val s1 = if (stepIdx >= 1) "●" else "○"
+            val s2 = if (stepIdx >= 2) "●" else "○"
+            val s3 = if (stepIdx >= 3) "●" else "○"
+            return "$s0 Ordered$gap$s1 Shipped$gap$s2 Out$gap$s3 Delivered"
+        }
+
         when (size) {
             WidgetSize.SIZE_2X2 -> {
                 val pad = 14f * dp
-                canvas.drawText("DHL", pad, pad + 11f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10f * dp, f.mono))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, "75%", w - pad, pad + 9f * dp, p.accentPillBg, p.accentText, dp, f.body)
-                canvas.drawText("Today", pad, h * 0.50f, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 26f * dp, f.display, bold = true))
-                canvas.drawText("Aether Monitor", pad, h * 0.50f + 18f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 12.5f * dp, f.body, bold = true))
-                canvas.drawText("Arriving 2–4 PM", pad, h * 0.50f + 33f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 10.5f * dp, f.body))
-                LumioWidgetCanvasStyle.drawProgressBar(canvas, RectF(pad, h - pad - 6f * dp, w - pad, h - pad), 0.75f, p.trackBg, p.accentPrimary)
+                val header = (primary?.carrierOrApp ?: "DELIVERY").uppercase().take(10)
+                canvas.drawText(header, pad, pad + 11f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10f * dp, f.mono))
+                val badge = if (primary != null) pctLabel else if (syncGranted) "Live" else "Sync"
+                LumioWidgetCanvasStyle.drawPillBadge(canvas, badge, w - pad, pad + 9f * dp, p.accentPillBg, p.accentText, dp, f.body)
+                if (primary == null) {
+                    canvas.drawText("Ready", pad, h * 0.48f, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 22f * dp, f.display, bold = true))
+                    canvas.drawText("No active order", pad, h * 0.48f + 18f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 12f * dp, f.body, bold = true))
+                    canvas.drawText(
+                        if (syncGranted) "Tap to add order" else "Tap to connect",
+                        pad,
+                        h * 0.48f + 33f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 10.5f * dp, f.body),
+                    )
+                    LumioWidgetCanvasStyle.drawProgressBar(canvas, RectF(pad, h - pad - 6f * dp, w - pad, h - pad), 0f, p.trackBg, p.accentPrimary)
+                } else {
+                    LumioWidgetCanvasStyle.drawEllipsizedText(canvas, primary.etaLabel, pad, h * 0.50f, w - pad * 2, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 24f * dp, f.display, bold = true))
+                    LumioWidgetCanvasStyle.drawEllipsizedText(canvas, primary.itemTitle, pad, h * 0.50f + 18f * dp, w - pad * 2, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 12.5f * dp, f.body, bold = true))
+                    LumioWidgetCanvasStyle.drawEllipsizedText(canvas, primary.statusDetail.ifBlank { primary.stage.displayLabel }, pad, h * 0.50f + 33f * dp, w - pad * 2, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 10.5f * dp, f.body))
+                    LumioWidgetCanvasStyle.drawProgressBar(canvas, RectF(pad, h - pad - 6f * dp, w - pad, h - pad), progressFrac.coerceAtLeast(0.06f), p.trackBg, p.accentPrimary)
+                }
             }
 
             WidgetSize.SIZE_4X2 -> {
                 val pad = 16f * dp
-                canvas.drawText("DHL EXPRESS · 4×2", pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, "Out for delivery", w - pad, pad + 10f * dp, p.accentPillBg, p.accentText, dp, f.body)
-                canvas.drawText("Today", pad, h * 0.56f, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 26f * dp, f.display, bold = true))
-                canvas.drawText("Aether Studio Monitor", pad, h * 0.56f + 19f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 14f * dp, f.display, bold = true))
-                LumioWidgetCanvasStyle.drawCircularRing(canvas, w - pad - 25f * dp, h * 0.55f, 48f * dp, 4.5f * dp, 0.75f, p.trackBg, p.accentPrimary, "75%", p.textPrimary, f.mono, dp)
-                canvas.drawText("● Ordered    ● Shipped    ● Out    ○ Delivered", pad, h - pad, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 10f * dp, f.body, bold = true))
+                val header = if (primary != null) "${primary.carrierOrApp.uppercase()} · 4×2" else "DELIVERY · LIVE SYNC"
+                canvas.drawText(header, pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
+                if (!showNativeSyncPill) {
+                    val pill = when {
+                        primary != null -> primary.stage.displayLabel
+                        syncGranted -> "Listening"
+                        else -> "Sync Apps"
+                    }
+                    LumioWidgetCanvasStyle.drawPillBadge(canvas, pill, w - pad, pad + 10f * dp, p.accentPillBg, p.accentText, dp, f.body)
+                }
+                if (primary == null) {
+                    canvas.drawText("No Active Delivery", pad, h * 0.53f, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 17f * dp, f.display, bold = true))
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        if (syncGranted) "Listening for shopping, courier & food notifications"
+                        else "Tap Sync Apps or tap card to add a delivery",
+                        pad,
+                        h * 0.53f + 19f * dp,
+                        w - pad * 2 - 64f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 11.5f * dp, f.body),
+                    )
+                    LumioWidgetCanvasStyle.drawCircularRing(canvas, w - pad - 25f * dp, h * 0.56f, 48f * dp, 4.5f * dp, 0f, p.trackBg, p.accentPrimary, "0%", p.textSubtle, f.mono, dp)
+                    canvas.drawText(buildStepperText(wide = false), pad, h - pad, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10f * dp, f.body, bold = true))
+                } else {
+                    LumioWidgetCanvasStyle.drawEllipsizedText(canvas, primary.etaLabel, pad, h * 0.56f, w - pad * 2 - 64f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 25f * dp, f.display, bold = true))
+                    LumioWidgetCanvasStyle.drawEllipsizedText(canvas, primary.itemTitle, pad, h * 0.56f + 19f * dp, w - pad * 2 - 64f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 14f * dp, f.display, bold = true))
+                    LumioWidgetCanvasStyle.drawCircularRing(canvas, w - pad - 25f * dp, h * 0.55f, 48f * dp, 4.5f * dp, progressFrac, p.trackBg, p.accentPrimary, pctLabel, p.textPrimary, f.mono, dp)
+                    canvas.drawText(buildStepperText(wide = false), pad, h - pad, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 10f * dp, f.body, bold = true))
+                }
             }
 
             WidgetSize.SIZE_4X4 -> {
                 val pad = 18f * dp
-                canvas.drawText("DHL EXPRESS · 4×4", pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
-                LumioWidgetCanvasStyle.drawPillBadge(canvas, "Out for delivery", w - pad, pad + 10f * dp, p.accentPillBg, p.accentText, dp, f.body)
-                canvas.drawText("Today", pad, h * 0.30f, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 34f * dp, f.display, bold = true))
-                canvas.drawText("Aether Studio Monitor", pad, h * 0.30f + 22f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 17f * dp, f.display, bold = true))
-                canvas.drawText("Arriving 2:00 – 4:00 PM · Front Door", pad, h * 0.30f + 40f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12f * dp, f.body))
-                LumioWidgetCanvasStyle.drawCircularRing(canvas, w - pad - 32f * dp, h * 0.31f, 62f * dp, 5f * dp, 0.75f, p.trackBg, p.accentPrimary, "75%", p.textPrimary, f.mono, dp)
+                val header = if (primary != null) "${primary.carrierOrApp.uppercase()} · 4×4" else "DELIVERY · ALL APPS"
+                canvas.drawText(header, pad, pad + 12f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.mono))
+                if (!showNativeSyncPill) {
+                    val pill = when {
+                        primary != null -> primary.stage.displayLabel
+                        syncGranted -> "Auto-Sync On"
+                        else -> "Sync Apps"
+                    }
+                    LumioWidgetCanvasStyle.drawPillBadge(canvas, pill, w - pad, pad + 10f * dp, p.accentPillBg, p.accentText, dp, f.body)
+                }
+                if (primary == null) {
+                    canvas.drawText("Ready to Track", pad, h * 0.28f, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 26f * dp, f.display, bold = true))
+                    canvas.drawText("No Active Delivery", pad, h * 0.28f + 22f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 16f * dp, f.display, bold = true))
+                    LumioWidgetCanvasStyle.drawEllipsizedText(
+                        canvas,
+                        if (syncGranted) "Auto-tracks all delivery apps" else "Connect apps or add manually",
+                        pad,
+                        h * 0.28f + 40f * dp,
+                        w - pad * 2 - 74f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12f * dp, f.body),
+                    )
+                    LumioWidgetCanvasStyle.drawCircularRing(canvas, w - pad - 32f * dp, h * 0.30f, 60f * dp, 5f * dp, 0f, p.trackBg, p.accentPrimary, "0%", p.textSubtle, f.mono, dp)
+                    LumioWidgetCanvasStyle.drawProgressBar(canvas, RectF(pad, h * 0.52f, w - pad, h * 0.52f + 7f * dp), 0f, p.trackBg, p.accentPrimary)
+                    canvas.drawText(buildStepperText(wide = true), pad, h * 0.52f + 24f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 10.5f * dp, f.body, bold = true))
+                    val hubBox = RectF(pad, h - pad - 82f * dp, w - pad, h - pad)
+                    LumioWidgetCanvasStyle.drawInnerBox(canvas, hubBox, 16f * dp, p, dp)
+                    canvas.drawText("Tap to open Delivery Manager", hubBox.left + 14f * dp, hubBox.top + 32f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 12.5f * dp, f.body, bold = true))
+                    canvas.drawText(
+                        if (syncGranted) "Auto-sync listening to all apps" else "Enable Sync Apps above to auto-track",
+                        hubBox.left + 14f * dp,
+                        hubBox.bottom - 18f * dp,
+                        LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 11.5f * dp, f.body, bold = true),
+                    )
+                } else {
+                    LumioWidgetCanvasStyle.drawEllipsizedText(canvas, primary.etaLabel, pad, h * 0.30f, w - pad * 2 - 76f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 32f * dp, f.display, bold = true))
+                    LumioWidgetCanvasStyle.drawEllipsizedText(canvas, primary.itemTitle, pad, h * 0.30f + 22f * dp, w - pad * 2 - 76f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 17f * dp, f.display, bold = true))
+                    val detailLine = primary.statusDetail.ifBlank { primary.stage.displayLabel } +
+                        if (primary.trackingCode.isNotBlank()) " · #${primary.trackingCode}" else ""
+                    LumioWidgetCanvasStyle.drawEllipsizedText(canvas, detailLine, pad, h * 0.30f + 40f * dp, w - pad * 2 - 76f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSecondary, 12f * dp, f.body))
+                    LumioWidgetCanvasStyle.drawCircularRing(canvas, w - pad - 32f * dp, h * 0.31f, 62f * dp, 5f * dp, progressFrac, p.trackBg, p.accentPrimary, pctLabel, p.textPrimary, f.mono, dp)
 
-                LumioWidgetCanvasStyle.drawProgressBar(canvas, RectF(pad, h * 0.52f, w - pad, h * 0.52f + 7f * dp), 0.75f, p.trackBg, p.accentPrimary)
-                canvas.drawText("● Ordered       ● Shipped       ● Out       ○ Delivered", pad, h * 0.52f + 24f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 10.5f * dp, f.body, bold = true))
+                    LumioWidgetCanvasStyle.drawProgressBar(canvas, RectF(pad, h * 0.52f, w - pad, h * 0.52f + 7f * dp), progressFrac.coerceAtLeast(0.06f), p.trackBg, p.accentPrimary)
+                    canvas.drawText(buildStepperText(wide = true), pad, h * 0.52f + 24f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 10.5f * dp, f.body, bold = true))
 
-                val hubBox = RectF(pad, h - pad - 82f * dp, w - pad, h - pad)
-                LumioWidgetCanvasStyle.drawInnerBox(canvas, hubBox, 16f * dp, p, dp)
-                canvas.drawText("Courier Hub · Seoul", hubBox.left + 14f * dp, hubBox.top + 29f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 12.5f * dp, f.body, bold = true))
-                canvas.drawText("08:40", hubBox.right - 14f * dp, hubBox.top + 29f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 11.5f * dp, f.mono, align = Paint.Align.RIGHT))
-                canvas.drawText("Out for delivery", hubBox.left + 14f * dp, hubBox.bottom - 18f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 12.5f * dp, f.body, bold = true))
-                canvas.drawText("11:15", hubBox.right - 14f * dp, hubBox.bottom - 18f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 11.5f * dp, f.mono, align = Paint.Align.RIGHT))
+                    val hubBox = RectF(pad, h - pad - 82f * dp, w - pad, h - pad)
+                    LumioWidgetCanvasStyle.drawInnerBox(canvas, hubBox, 16f * dp, p, dp)
+                    val recent = primary.events.takeLast(2).ifEmpty {
+                        listOf(DeliveryTimelineEvent(primary.stage.displayLabel, "Live"))
+                    }
+                    if (recent.size == 1) {
+                        LumioWidgetCanvasStyle.drawEllipsizedText(canvas, recent[0].label, hubBox.left + 14f * dp, hubBox.centerY() + 4f * dp, hubBox.width() - 80f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 12.5f * dp, f.body, bold = true))
+                        canvas.drawText(recent[0].timeLabel, hubBox.right - 14f * dp, hubBox.centerY() + 4f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 11.5f * dp, f.mono, align = Paint.Align.RIGHT))
+                    } else {
+                        LumioWidgetCanvasStyle.drawEllipsizedText(canvas, recent[0].label, hubBox.left + 14f * dp, hubBox.top + 29f * dp, hubBox.width() - 80f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textPrimary, 12.5f * dp, f.body, bold = true))
+                        canvas.drawText(recent[0].timeLabel, hubBox.right - 14f * dp, hubBox.top + 29f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 11.5f * dp, f.mono, align = Paint.Align.RIGHT))
+                        LumioWidgetCanvasStyle.drawEllipsizedText(canvas, recent[1].label, hubBox.left + 14f * dp, hubBox.bottom - 18f * dp, hubBox.width() - 80f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.accentText, 12.5f * dp, f.body, bold = true))
+                        canvas.drawText(recent[1].timeLabel, hubBox.right - 14f * dp, hubBox.bottom - 18f * dp, LumioWidgetCanvasStyle.makeTextPaint(p.textSubtle, 11.5f * dp, f.mono, align = Paint.Align.RIGHT))
+                    }
+                }
             }
         }
     }

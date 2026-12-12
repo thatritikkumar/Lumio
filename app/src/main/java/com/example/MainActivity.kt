@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -43,7 +44,9 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.audio.LumioMediaCoordinator
 import com.example.data.local.SavedWidgetEntity
 import com.example.model.WidgetType
+import com.example.ui.components.DeliveryManagerSheet
 import com.example.ui.components.LumioFloatingDock
+import com.example.ui.components.NotesManagerSheet
 import com.example.ui.screens.GalleryScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SavedWidgetsScreen
@@ -62,8 +65,32 @@ private object LumioRoutes {
 }
 
 class MainActivity : ComponentActivity() {
+
+    private var openDeliveryManagerSignal by mutableStateOf(0)
+    private var openNotesManagerSignal by mutableStateOf(0)
+    private var pendingSharedNote by mutableStateOf<Pair<String?, String>?>(null)
+
+    private fun handleIncomingIntent(incoming: Intent?) {
+        if (incoming == null) return
+        if (incoming.getBooleanExtra(EXTRA_OPEN_DELIVERY_MANAGER, false)) {
+            openDeliveryManagerSignal++
+        }
+        if (incoming.getBooleanExtra(EXTRA_OPEN_NOTES_MANAGER, false)) {
+            openNotesManagerSignal++
+        }
+        if (incoming.action == Intent.ACTION_SEND && incoming.type?.startsWith("text/") == true) {
+            val sharedBody = incoming.getStringExtra(Intent.EXTRA_TEXT)
+            val sharedSubject = incoming.getStringExtra(Intent.EXTRA_SUBJECT)
+            if (!sharedBody.isNullOrBlank()) {
+                pendingSharedNote = sharedSubject to sharedBody
+                incoming.action = null
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleIncomingIntent(intent)
         enableEdgeToEdge()
         setContent {
             val viewModel: LumioViewModel = viewModel()
@@ -95,11 +122,26 @@ class MainActivity : ComponentActivity() {
                         uiState = uiState,
                         useDarkTheme = useDarkTheme,
                         snackbarMessage = snackbarMessage,
+                        openDeliveryManagerSignal = openDeliveryManagerSignal,
+                        openNotesManagerSignal = openNotesManagerSignal,
+                        pendingSharedNote = pendingSharedNote,
+                        onConsumedSharedNote = { pendingSharedNote = null },
                         viewModel = viewModel,
                     )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    companion object {
+        const val EXTRA_OPEN_DELIVERY_MANAGER = "extra_lumio_open_delivery_manager"
+        const val EXTRA_OPEN_NOTES_MANAGER = "extra_lumio_open_notes_manager"
     }
 }
 
@@ -108,6 +150,10 @@ private fun LumioAppContent(
     uiState: com.example.viewmodel.LumioUiState,
     useDarkTheme: Boolean,
     snackbarMessage: String?,
+    openDeliveryManagerSignal: Int,
+    openNotesManagerSignal: Int,
+    pendingSharedNote: Pair<String?, String>?,
+    onConsumedSharedNote: () -> Unit,
     viewModel: LumioViewModel,
 ) {
     val context = LocalContext.current
@@ -119,6 +165,44 @@ private fun LumioAppContent(
 
     var pendingUnsupportedPinEntity by remember { mutableStateOf<SavedWidgetEntity?>(null) }
     var pendingPinAfterPermissions by remember { mutableStateOf<SavedWidgetEntity?>(null) }
+    var showDeliveryManager by remember { mutableStateOf(false) }
+    var showNotesManager by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openDeliveryManagerSignal) {
+        if (openDeliveryManagerSignal > 0) {
+            showDeliveryManager = true
+        }
+    }
+
+    LaunchedEffect(openNotesManagerSignal) {
+        if (openNotesManagerSignal > 0) {
+            showNotesManager = true
+        }
+    }
+
+    LaunchedEffect(pendingSharedNote) {
+        if (pendingSharedNote != null) {
+            viewModel.importSharedNote(pendingSharedNote.first, pendingSharedNote.second)
+            showNotesManager = true
+            onConsumedSharedNote()
+        }
+    }
+
+    val linkNotesFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.linkNotesFile(uri)
+        }
+    }
+
+    val openNotificationAccessSettings: () -> Unit = {
+        runCatching {
+            context.startActivity(LumioMediaCoordinator.openNotificationAccessSettingsIntent())
+        }.onFailure {
+            viewModel.notifyMessage("Open Settings > Notification access > Lumio to sync audio, deliveries & notes")
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -257,13 +341,9 @@ private fun LumioAppContent(
                         }
                     },
                     onRequestLivePermissions = requestLivePermissions,
-                    onOpenMediaSyncSettings = {
-                        runCatching {
-                            context.startActivity(LumioMediaCoordinator.openNotificationAccessSettingsIntent())
-                        }.onFailure {
-                            viewModel.notifyMessage("Open Settings > Notification access > Lumio to sync playing music")
-                        }
-                    },
+                    onOpenMediaSyncSettings = openNotificationAccessSettings,
+                    onOpenDeliveryManager = { showDeliveryManager = true },
+                    onOpenNotesManager = { showNotesManager = true },
                 )
             }
 
@@ -282,6 +362,9 @@ private fun LumioAppContent(
                     onToggleMusicShuffle = viewModel::toggleMusicShuffle,
                     onToggleChecklistItem = viewModel::toggleChecklistItem,
                     onToggleHabitDay = viewModel::toggleHabitDay,
+                    onOpenNotificationAccess = openNotificationAccessSettings,
+                    onManageDeliveries = { showDeliveryManager = true },
+                    onManageNotes = { showNotesManager = true },
                     onPinToHome = {
                         viewModel.saveCurrentStudioWidget { persisted ->
                             pinEntityWithLiveSync(persisted)
@@ -328,6 +411,40 @@ private fun LumioAppContent(
                 .navigationBarsPadding()
                 .padding(bottom = 84.dp, start = 16.dp, end = 16.dp),
         )
+
+        if (showDeliveryManager) {
+            DeliveryManagerSheet(
+                deliveryState = uiState.deliveryState,
+                onDismiss = { showDeliveryManager = false },
+                onOpenNotificationAccess = openNotificationAccessSettings,
+                onRescanNotifications = viewModel::rescanDeliveryNotifications,
+                onSaveDelivery = viewModel::saveManualDelivery,
+                onTogglePin = viewModel::togglePinDelivery,
+                onAdvanceStage = viewModel::advanceDeliveryStage,
+                onDeleteDelivery = viewModel::deleteDelivery,
+                onClearDelivered = viewModel::clearDeliveredOrders,
+            )
+        }
+
+        if (showNotesManager) {
+            NotesManagerSheet(
+                notesState = uiState.notesState,
+                onDismiss = { showNotesManager = false },
+                onOpenNotificationAccess = openNotificationAccessSettings,
+                onRescanNotifications = viewModel::rescanNotesNotifications,
+                onLinkFile = {
+                    linkNotesFileLauncher.launch(arrayOf("text/markdown", "text/plain", "text/*"))
+                },
+                onSyncLinkedFile = viewModel::syncLinkedNotesFile,
+                onUnlinkFile = viewModel::unlinkNotesFile,
+                onUpdateListMeta = viewModel::updateNotesListMeta,
+                onAddTasks = viewModel::addNotesTasks,
+                onToggleItem = viewModel::toggleChecklistItem,
+                onEditItem = viewModel::editNotesItem,
+                onDeleteItem = viewModel::deleteNotesItem,
+                onClearCompleted = viewModel::clearCompletedNotes,
+            )
+        }
 
         pendingUnsupportedPinEntity?.let { entity ->
             AlertDialog(
