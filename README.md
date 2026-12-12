@@ -74,7 +74,7 @@ If you have something in mind that could make Lumio better, feel free to open an
 
 ## 👨‍🎨 Creator
 
-Created with creativity and a love for personalization by **Priyanshu Kumar**.
+Created with creativity and a love for personalization by **Ritik Kumar**.
 
 ---
 
